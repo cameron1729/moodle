@@ -80,7 +80,7 @@ foreach ($requests as $request) {
     $index = clean_param($request['index'], PARAM_INT);
     $args = $request['args'];
 
-    $response = external_api::call_external_function($methodname, $args, true);
+    $response = external_api::call_external_function($methodname, $args, ajaxonly: true, handleajaxerrors: true);
     $responses[$index] = $response;
 
     if ($response['error']) {

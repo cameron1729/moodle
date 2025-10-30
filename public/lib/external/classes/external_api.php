@@ -176,9 +176,10 @@ class external_api {
      * @param string $function A webservice function name.
      * @param array $args Params array (named params)
      * @param boolean $ajaxonly If true, an extra check will be peformed to see if ajax is required.
+     * @param bool $handleajaxerrors Whether to roll back transactions and log caught exceptions for the AJAX service.
      * @return array containing keys for error (bool), exception and data.
      */
-    public static function call_external_function($function, $args, $ajaxonly = false) {
+    public static function call_external_function($function, $args, $ajaxonly = false, bool $handleajaxerrors = false) {
         global $PAGE, $COURSE, $CFG, $SITE;
 
         require_once("{$CFG->libdir}/pagelib.php");
@@ -262,7 +263,18 @@ class external_api {
             $response['error'] = false;
             $response['data'] = $result;
         } catch (\Throwable $e) {
+            if ($handleajaxerrors) {
+                abort_all_db_transactions();
+            }
+
             $exception = get_exception_info($e);
+            if ($handleajaxerrors) {
+                debugging(
+                    "AJAX exception handler: {$exception->message} Debug: {$exception->debuginfo}",
+                    DEBUG_MINIMAL,
+                    $exception->backtrace,
+                );
+            }
             unset($exception->a);
             $exception->backtrace = format_backtrace($exception->backtrace, true);
             if (!debugging('', DEBUG_DEVELOPER)) {
@@ -271,11 +283,10 @@ class external_api {
             }
             $response['error'] = true;
             $response['exception'] = $exception;
-            // Do not process the remaining requests.
+        } finally {
+            $PAGE = $currentpage;
+            $COURSE = $currentcourse;
         }
-
-        $PAGE = $currentpage;
-        $COURSE = $currentcourse;
 
         return $response;
     }
