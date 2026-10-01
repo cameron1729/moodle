@@ -62,6 +62,54 @@ class environment {
     }
 
     /**
+     * Check that installed Composer runtime dependencies match the lockfile.
+     *
+     * Missing packages may still be supplied by Moodle's bundled libraries.
+     *
+     * @param \environment_results $result
+     * @return \environment_results|null
+     */
+    public static function check_composer_dependencies_current(
+        \environment_results $result = new \environment_results('custom_check'),
+    ): ?\environment_results {
+        $composer = di::get(composer::class);
+        if (!$composer->is_installed()) {
+            return null;
+        }
+
+        $result->setInfo('Composer dependencies');
+        $result->setStatus(false);
+        try {
+            $status = $composer->get_status();
+        } catch (\UnexpectedValueException) {
+            $result->setFeedbackStr('composerinstalledinvalid');
+            return $result;
+        }
+        // An unreadable lockfile has no package results and cannot be current.
+        if (!$status->current && !$status->packages) {
+            $result->setFeedbackStr('composerlockfileinvalid');
+            return $result;
+        }
+
+        $outdated = $status->outdated_packages();
+        if (!$outdated) {
+            return null;
+        }
+
+        $packages = [];
+        foreach ($outdated as $name => $package) {
+            $packages[] = get_string('composerpackageversions', 'admin', [
+                'name' => s($name),
+                'installed' => s($package->installedversion),
+                'required' => s($package->requiredversion),
+            ]);
+        }
+
+        $result->setFeedbackStr(['composerdependenciesoutdated', 'admin', implode(', ', $packages)]);
+        return $result;
+    }
+
+    /**
      * Ensure that Composer developer dependencies are not installed.
      *
      * @param \environment_results $result

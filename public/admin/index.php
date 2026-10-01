@@ -102,6 +102,7 @@ if (is_major_upgrade_required() && isloggedin()) {
 }
 
 require_once($CFG->libdir . '/adminlib.php');    // Various admin-only functions.
+require_once($CFG->libdir . '/environmentlib.php');
 require_once($CFG->libdir . '/upgradelib.php');  // General upgrade/install related functions.
 
 $confirmupgrade = optional_param('confirmupgrade', 0, PARAM_BOOL); // Core upgrade confirmed?
@@ -233,8 +234,7 @@ if (!core_tables_exist()) {
         echo $output->install_licence_page();
         die();
     }
-    if (empty($confirmrelease)) {
-        require_once($CFG->libdir . '/environmentlib.php');
+    if (empty($confirmrelease) || \core\environment::check_composer_dependencies_current()) {
         [$envstatus, $environmentresults] = check_moodle_environment(normalize_version($release), ENV_SELECT_RELEASE);
         $strcurrentrelease = get_string('currentrelease');
 
@@ -370,8 +370,7 @@ if (!$outagelessupgrade) {
 
             echo $output->upgrade_confirm_page($a->newversion, $maturity, $testsite);
             die();
-        } else if (empty($confirmrelease)) {
-            require_once($CFG->libdir . '/environmentlib.php');
+        } else if (empty($confirmrelease) || ($confirmplugins && \core\environment::check_composer_dependencies_current())) {
             [$envstatus, $environmentresults] = check_moodle_environment($release, ENV_SELECT_RELEASE);
             $strcurrentrelease = get_string('currentrelease');
 
@@ -575,9 +574,7 @@ if (!$outagelessupgrade) {
             $pluginman = core_plugin_manager::instance();
             $output = $PAGE->get_renderer('core', 'admin');
 
-            if (empty($confirmrelease)) {
-                require_once($CFG->libdir . '/environmentlib.php');
-
+            if (empty($confirmrelease) || ($confirmplugins && \core\environment::check_composer_dependencies_current())) {
                 [$envstatus, $environmentresults] = check_moodle_environment($release, ENV_SELECT_RELEASE);
                 $strcurrentrelease = get_string('currentrelease');
 
@@ -971,7 +968,6 @@ if (empty($CFG->disabledevlibdirscheck)) {
 $overridetossl = !empty($CFG->overridetossl);
 
 // Check whether the XML-RPC protocol is enabled or not.
-require_once($CFG->libdir . '/environmentlib.php');
 $result = new environment_results('custom_checks');
 $result = check_xmlrpc_usage($result);
 $xmlrpcwarning = !is_null($result) ? get_string($result->getFeedbackStr(), 'admin') : '';
