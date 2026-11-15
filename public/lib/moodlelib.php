@@ -7205,9 +7205,15 @@ function get_plugins_with_function($function, $file = 'lib.php', $include = true
     // Including both although I doubt that we will find two functions definitions with the same name.
     // Clean the filename as cache_helper::hash_key only allows a-zA-Z0-9_.
     $pluginfunctions = false;
+    // PHPUnit clears the core/plugin_functions cache between tests. We keep a copy of the callback list here
+    // and still check that each plugin is installed and its callback file exists.
+    static $phpunitpluginfunctions = [];
     if (!empty($CFG->allversionshash)) {
         $key = $CFG->allversionshash . '_' . $function . '_' . clean_param($file, PARAM_ALPHA);
         $pluginfunctions = $cache->get($key);
+        if ($pluginfunctions === false && core_component::phpunit_has_initial_sources()) {
+            $pluginfunctions = $phpunitpluginfunctions[$key] ?? false;
+        }
     }
     $dirty = false;
 
@@ -7302,6 +7308,9 @@ function get_plugins_with_function($function, $file = 'lib.php', $include = true
     }
     if (!empty($CFG->allversionshash)) {
         $cache->set($key, $pluginfunctions);
+        if (core_component::phpunit_has_initial_sources()) {
+            $phpunitpluginfunctions[$key] = $pluginfunctions;
+        }
     }
 
     if ($migratedtohook && $file === 'lib.php') {
