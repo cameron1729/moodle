@@ -267,6 +267,17 @@ class cachestore_apcu extends store implements configurable_cache_interface, key
         return $count;
     }
 
+    #[\Override]
+    public static function purge_for_testing(string $name, \core_cache\config $config): bool {
+        $store = $config->get_all_stores()[$name] ?? null;
+        if (static::class !== self::class || $store === null || !self::are_requirements_met()) {
+            return parent::purge_for_testing($name, $config);
+        }
+
+        $instance = new self($store['name'], $store['configuration']);
+        return $instance->instance_deleted();
+    }
+
     /**
      * Purges the cache deleting all items within it.
      *
@@ -274,9 +285,9 @@ class cachestore_apcu extends store implements configurable_cache_interface, key
      */
     public function purge() {
         if (class_exists('APCUIterator', false)) {
-            $iterator = new APCUIterator('#^' . preg_quote($this->cacheprefix, '#') . '#');
+            $iterator = new APCUIterator('#^' . preg_quote($this->cacheprefix, '#') . '#', APC_ITER_KEY);
         } else {
-            $iterator = new APCIterator('user', '#^' . preg_quote($this->cacheprefix, '#') . '#');
+            $iterator = new APCIterator('user', '#^' . preg_quote($this->cacheprefix, '#') . '#', APC_ITER_KEY);
         }
         return apcu_delete($iterator);
     }
@@ -286,9 +297,9 @@ class cachestore_apcu extends store implements configurable_cache_interface, key
      */
     public function instance_deleted() {
         if (class_exists('APCUIterator', false)) {
-            $iterator = new APCUIterator('#^' . preg_quote($this->storeprefix, '#') . '#');
+            $iterator = new APCUIterator('#^' . preg_quote($this->storeprefix, '#') . '#', APC_ITER_KEY);
         } else {
-            $iterator = new APCIterator('user', '#^' . preg_quote($this->storeprefix, '#') . '#');
+            $iterator = new APCIterator('user', '#^' . preg_quote($this->storeprefix, '#') . '#', APC_ITER_KEY);
         }
         return apcu_delete($iterator);
     }

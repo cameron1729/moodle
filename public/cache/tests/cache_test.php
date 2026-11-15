@@ -97,11 +97,17 @@ final class cache_test extends \advanced_testcase {
         $expected = cachestore_file::class;
 
         // Verify if we are using any of the available ways to use a different application store within tests.
-        if (!defined('TEST_CACHE_USING_APPLICATION_STORE') || empty(TEST_CACHE_USING_ALT_CACHE_CONFIG_PATH)) {
+        if (
+            !defined('TEST_CACHE_USING_APPLICATION_STORE')
+            && (!defined('TEST_CACHE_USING_ALT_CACHE_CONFIG_PATH') || !TEST_CACHE_USING_ALT_CACHE_CONFIG_PATH)
+        ) {
             return $expected;
         }
 
-        if (preg_match('#[a-zA-Z][a-zA-Z0-9_]*#', TEST_CACHE_USING_APPLICATION_STORE)) {
+        if (
+            defined('TEST_CACHE_USING_APPLICATION_STORE')
+            && preg_match('#[a-zA-Z][a-zA-Z0-9_]*#', TEST_CACHE_USING_APPLICATION_STORE)
+        ) {
             // 1st way. Using some of the testing servers.
             $expected = 'cachestore_' . (string) TEST_CACHE_USING_APPLICATION_STORE;
         } else if (!empty($CFG->altcacheconfigpath)) {
@@ -142,15 +148,26 @@ final class cache_test extends \advanced_testcase {
 
         $this->assertTrue(cache_config_testing::config_file_exists());
 
+        $expectedstores = [
+            'default_application' => cachestore_file::class,
+            'default_session' => cachestore_session::class,
+            'default_request' => cachestore_static::class,
+        ];
+        $applicationstore = $this->get_expected_application_store();
+        if ($applicationstore::ready_to_be_used_for_testing()) {
+            $expectedstores['test_application'] = $applicationstore;
+        }
+
         $stores = $instance->get_all_stores();
-        $this->assertCount(3, $stores);
+        $this->assertEqualsCanonicalizing(array_keys($expectedstores), array_keys($stores));
         foreach ($stores as $name => $store) {
             // Check its an array.
             $this->assertIsArray($store);
             // Check the name is the key.
             $this->assertEquals($name, $store['name']);
-            // Check that it has been declared default.
-            $this->assertTrue($store['default']);
+            // The optional test application store is additional to the three built-in defaults.
+            $this->assertSame($name !== 'test_application', $store['default']);
+            $this->assertSame($expectedstores[$name], $store['class']);
             // Required attributes = name + plugin + configuration + modes + features.
             $this->assertArrayHasKey('name', $store);
             $this->assertArrayHasKey('plugin', $store);
@@ -870,6 +887,27 @@ final class cache_test extends \advanced_testcase {
         $this->assertEquals('A', $result['a']);
         $this->assertEquals('C', $result['c']);
         $this->assertEquals(false, $result['e']);
+    }
+
+    /**
+     * A file lock can be reused after a cache purge removes its directory.
+     */
+    public function test_file_lock_after_cache_purge(): void {
+        $this->resetAfterTest();
+        $lock = \core_cache\factory::instance()->create_lock_instance([
+            'name' => 'phpunit_file_lock',
+            'type' => 'cachelock_file',
+            'dir' => 'filelocks',
+        ]);
+        $this->assertTrue($lock->lock('testkey', 'owner'));
+        $this->assertTrue($lock->unlock('testkey', 'owner'));
+
+        purge_caches();
+
+        $otherlock = clone $lock;
+        $this->assertTrue($lock->lock('testkey', 'owner'));
+        $this->assertFalse($otherlock->lock('testkey', 'other'));
+        $this->assertTrue($lock->unlock('testkey', 'owner'));
     }
 
     /**
