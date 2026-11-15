@@ -116,6 +116,21 @@ class component {
     protected static $apis = null;
     /** @var array list of all known classes that can be autoloaded */
     protected static $classmap = null;
+
+    /**
+     * @var array Maps each component to its classes and each class to its PHP file, with a structure like so:
+     *
+     * [
+     *     'mod_quiz' => [
+     *         'mod_quiz\\quiz_settings' => $CFG->dirroot . '/mod/quiz/classes/quiz_settings.php',
+     *         'mod_quiz\\event\\attempt_started' => $CFG->dirroot . '/mod/quiz/classes/event/attempt_started.php',
+     *     ],
+     * ]
+     */
+    private static array $classmapbyroot = [];
+
+    /** @var array|null The classmap used to build the current namespace index. */
+    private static ?array $classmapbyrootsource = null;
     /** @var array list of all classes that have been renamed to be autoloaded */
     protected static $classmaprenames = null;
     /** @var array list of some known files that can be included. */
@@ -1624,6 +1639,30 @@ $cache = ' . var_export($cache, true) . ';
     }
 
     /**
+     * Get the classmap entries whose first namespace segment is the given root.
+     *
+     * The first lookup groups the classes by namespace root. Later lookups read the requested group directly
+     * until the classmap changes.
+     *
+     * @param string $root Frankenstyle component name, such as 'core' or 'mod_quiz'.
+     * @return array Class names and their paths
+     */
+    private static function get_classmap_for_namespace_root(string $root): array {
+        if (self::$classmapbyrootsource !== self::$classmap) {
+            self::$classmapbyroot = [];
+            foreach (self::$classmap as $classname => $classpath) {
+                $classroot = strstr($classname, '\\', true);
+                if ($classroot !== false) {
+                    self::$classmapbyroot[$classroot][$classname] = $classpath;
+                }
+            }
+        }
+        // Use the current classmap so the next lookup can skip comparing every entry.
+        self::$classmapbyrootsource = self::$classmap;
+        return self::$classmapbyroot[$root] ?? [];
+    }
+
+    /**
      * Returns all classes in a component matching the provided namespace.
      *
      * It checks that the class exists.
@@ -1643,6 +1682,10 @@ $cache = ' . var_export($cache, true) . ';
         if (isset($component) || !empty($namespace)) {
             // If a component parameter value is set we only want to look in that component.
             // Otherwise we want to check all components.
+            $candidates = self::$classmap;
+            if (isset($component)) {
+                $candidates = self::get_classmap_for_namespace_root(self::normalize_componentname($component));
+            }
             $component = (isset($component)) ? self::normalize_componentname($component) : '\w+';
             if ($namespace) {
                 // We will add them later.
@@ -1653,7 +1696,7 @@ $cache = ' . var_export($cache, true) . ';
                 $namespace = $namespace . '\\\\';
             }
             $regex = '|^' . $component . '\\\\' . $namespace . '|';
-            $it = new RegexIterator(new ArrayIterator(self::$classmap), $regex, RegexIterator::GET_MATCH, RegexIterator::USE_KEY);
+            $it = new RegexIterator(new ArrayIterator($candidates), $regex, RegexIterator::GET_MATCH, RegexIterator::USE_KEY);
 
             // We want to be sure that they exist.
             foreach ($it as $classname => $classpath) {
