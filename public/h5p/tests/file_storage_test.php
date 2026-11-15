@@ -34,7 +34,6 @@ use zip_archive;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\core_h5p\file_storage::class)]
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 final class file_storage_test extends \advanced_testcase {
 
     /** @var \core_h5p\file_storage H5P file storage instance */
