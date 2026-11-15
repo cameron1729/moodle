@@ -234,6 +234,9 @@ class helper {
         $inuse = $factory->get_caches_in_use();
         $purgetoken = null;
         foreach ($instance->get_definitions() as $name => $definitionarr) {
+            if (!in_array($event, (array)($definitionarr['invalidationevents'] ?? []))) {
+                continue;
+            }
             $definition = definition::load($name, $definitionarr);
             if ($definition->invalidates_on_event($event)) {
                 // First up check if there is a cache loader for this definition already.
@@ -313,6 +316,9 @@ class helper {
         $inuse = $factory->get_caches_in_use();
         $purgetoken = null;
         foreach ($instance->get_definitions() as $name => $definitionarr) {
+            if (!in_array($event, (array)($definitionarr['invalidationevents'] ?? []))) {
+                continue;
+            }
             $definition = definition::load($name, $definitionarr);
             if ($definition->invalidates_on_event($event)) {
                 // First up check if there is a cache loader for this definition already.
