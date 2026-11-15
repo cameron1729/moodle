@@ -16,6 +16,8 @@
   beStrictAboutOutputDuringTests="true"
   cacheDirectory=".phpunit.cache"
   backupStaticProperties="false"
+  controlGarbageCollector="true"
+  numberOfTestsBeforeGarbageCollection="1000"
 >
 
   <php>
