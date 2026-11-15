@@ -36,7 +36,6 @@ use Moodle\H5PCore;
  * @copyright  2020 Victor Deniz <victor@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 final class editor_ajax_test extends \advanced_testcase {
 
     /** @var editor_ajax H5P editor ajax instance */

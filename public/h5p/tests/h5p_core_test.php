@@ -30,7 +30,6 @@ use invalid_response_exception;
  *
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\core_h5p\core::class)]
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 final class h5p_core_test extends \advanced_testcase {
 
     /** @var core */
