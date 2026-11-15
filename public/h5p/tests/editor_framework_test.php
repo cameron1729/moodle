@@ -35,7 +35,6 @@ use core_h5p\local\library\autoloader;
  * @copyright  2020 Victor Deniz <victor@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 final class editor_framework_test extends \advanced_testcase {
 
     /** @var editor_framework H5P editor_framework instance */

@@ -27,7 +27,6 @@ use core_h5p\local\library\autoloader;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
 */
 #[\PHPUnit\Framework\Attributes\CoversClass(\core_h5p_generator::class)]
-#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 final class generator_test extends \advanced_testcase {
 
     /**
