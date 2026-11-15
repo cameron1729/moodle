@@ -325,13 +325,20 @@ final class store_test extends \advanced_testcase {
      * Verify that gc disabling works
      */
     public function test_gc_enabled_as_expected(): void {
-        if (!gc_enabled()) {
-            $this->markTestSkipped('Garbage collector (gc) is globally disabled.');
+        $gcenabled = gc_enabled();
+        gc_enable();
+        try {
+            $this->disable_gc();
+            $this->assertTrue($this->wedisabledgc);
+            $this->assertFalse(gc_enabled());
+        } finally {
+            $this->wedisabledgc = false;
+            if ($gcenabled) {
+                gc_enable();
+            } else {
+                gc_disable();
+            }
         }
-
-        $this->disable_gc();
-        $this->assertTrue($this->wedisabledgc);
-        $this->assertFalse(gc_enabled());
     }
 
     /**
