@@ -2645,15 +2645,20 @@ function get_deprecated_capability_info($capabilityname) {
     $cache = cache::make('core', 'capabilities');
     $alldeprecatedcaps = $cache->get('deprecated_capabilities');
     if ($alldeprecatedcaps === false) {
+        // During PHPUnit runs we keep a copy of the deprecated capabilities here
+        // because it clears the core/capabilities cache between tests.
+        static $phpunitdeprecatedcaps = [];
+
         // Look for deprecated capabilities in each component.
         $allcaps = get_all_capabilities();
-        $components = [];
-        $alldeprecatedcaps = [];
-        foreach ($allcaps as $cap) {
-            if (!in_array($cap['component'], $components)) {
-                $components[] = $cap['component'];
-
-                $componentdir = core_component::get_component_directory($cap['component']);
+        $components = array_unique(array_column($allcaps, 'component'));
+        $phpunitkey = core_component::phpunit_has_initial_sources() ? implode(',', $components) : null;
+        if ($phpunitkey !== null && isset($phpunitdeprecatedcaps[$phpunitkey])) {
+            $alldeprecatedcaps = $phpunitdeprecatedcaps[$phpunitkey];
+        } else {
+            $alldeprecatedcaps = [];
+            foreach ($components as $component) {
+                $componentdir = core_component::get_component_directory($component);
                 if ($componentdir === null) {
                     continue;
                 }
@@ -2668,6 +2673,9 @@ function get_deprecated_capability_info($capabilityname) {
                         }
                     }
                 }
+            }
+            if ($phpunitkey !== null) {
+                $phpunitdeprecatedcaps[$phpunitkey] = $alldeprecatedcaps;
             }
         }
         $cache->set('deprecated_capabilities', $alldeprecatedcaps);
