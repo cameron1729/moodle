@@ -123,6 +123,11 @@ class cachelock_file implements cache_lock_interface {
      * @throws cache_exception If block is set to true and more than 100 attempts have been made to acquire a lock.
      */
     public function lock($key, $ownerid, $block = false) {
+        // A cache purge may have removed the directory since this instance was created.
+        if (!is_dir($this->cachedir)) {
+            make_writable_directory($this->cachedir);
+        }
+
         // Get the name of the lock file we want to use.
         $lockfile = $this->get_lock_file($key);
 

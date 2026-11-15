@@ -1126,6 +1126,7 @@ final class scheduled_task_test extends \advanced_testcase {
 
         // Set cas as the only enabled auth component.
         set_config('auth', 'email');
+        \core_plugin_manager::phpunit_reset();
 
         $task = new scheduled_test_task();
         $task->set_component($component);

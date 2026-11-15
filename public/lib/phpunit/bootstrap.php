@@ -225,6 +225,17 @@ error_reporting($CFG->debug);
 ini_set('display_errors', '1');
 ini_set('log_errors', '1');
 
+// Use APCu when available, preserving explicitly configured cache stores.
+if (
+    !defined('TEST_CACHE_USING_APPLICATION_STORE')
+    && (!defined('TEST_CACHE_USING_ALT_CACHE_CONFIG_PATH') || !TEST_CACHE_USING_ALT_CACHE_CONFIG_PATH)
+    && empty($CFG->altcacheconfigpath)
+    && function_exists('apcu_enabled')
+    && apcu_enabled()
+) {
+    define('TEST_CACHE_USING_APPLICATION_STORE', 'apcu');
+}
+
 // Some ugly hacks.
 $CFG->themerev = 1;
 $CFG->jsrev = 1;
