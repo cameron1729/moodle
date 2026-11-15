@@ -1076,7 +1076,12 @@ function purify_html($text, $options = array()) {
         // luckily file_exists() results should be cached for all existing directories.
         $purifiers = array();
         $caches = array();
-        gc_collect_cycles();
+
+        // Skip forced garbage collection during PHPUnit. Running it every time tests clear this directory is expensive.
+        // PHP will collect any cycles automatically anyways.
+        if (!PHPUNIT_TEST) {
+            gc_collect_cycles();
+        }
 
         make_localcache_directory('htmlpurifier', false);
         check_dir_exists($cachedir);
