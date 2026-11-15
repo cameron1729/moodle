@@ -49,6 +49,12 @@ class manager {
     /** @var bool should we reload observers after the test? */
     protected static $reloadaftertest = false;
 
+    /** @var array|null observers from the code tree, reused across PHPUnit resets to avoid reading every events file */
+    protected static $phpunitobservers = null;
+
+    /** @var array|null Directory settings used when the PHPUnit observer baseline was captured. */
+    private static ?array $phpunitobservercontext = null;
+
     /**
      * Trigger new event.
      *
@@ -196,6 +202,12 @@ class manager {
             return;
         }
 
+        $hascachedobservers = self::$phpunitobservers !== null && self::$phpunitobservercontext === [$CFG->dirroot, $CFG->admin];
+        if ($hascachedobservers && \core_component::phpunit_has_initial_sources()) {
+            self::$allobservers = self::copy_phpunit_observers(self::$phpunitobservers);
+            return;
+        }
+
         if (!PHPUNIT_TEST and !during_initial_install()) {
             $cache = \cache::make('core', 'observers');
             $cached = $cache->get('all');
@@ -233,10 +245,30 @@ class manager {
 
         self::order_all_observers();
 
-        if (!PHPUNIT_TEST and !during_initial_install()) {
+        if (PHPUNIT_TEST) {
+            if (\core_component::phpunit_has_initial_sources()) {
+                self::$phpunitobservers = self::copy_phpunit_observers(self::$allobservers);
+                self::$phpunitobservercontext = [$CFG->dirroot, $CFG->admin];
+            }
+        } else if (!during_initial_install()) {
             $cache->set('all', self::$allobservers);
             $cache->set('dirroot', $CFG->dirroot);
         }
+    }
+
+    /**
+     * Copy observer records so mutations cannot change the retained PHPUnit baseline.
+     *
+     * @param array $observers Observer records grouped by event class
+     * @return array
+     */
+    private static function copy_phpunit_observers(array $observers): array {
+        foreach ($observers as $eventclass => $records) {
+            foreach ($records as $key => $record) {
+                $observers[$eventclass][$key] = clone $record;
+            }
+        }
+        return $observers;
     }
 
     /**
