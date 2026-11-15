@@ -716,6 +716,26 @@ class component {
     }
 
     /**
+     * Whether the component sources still match the initial PHPUnit state, so derived data can be reused between tests.
+     *
+     * Tests that mock plugins or plugin types change these sources. Otherwise this is cheap: restored values share their
+     * storage with the initial state.
+     *
+     * @return bool
+     */
+    public static function phpunit_has_initial_sources(): bool {
+        if (!defined('PHPUNIT_TEST') || !PHPUNIT_TEST || self::$phpunitcachebaseline === null) {
+            return false;
+        }
+        foreach (self::$phpunitcachebaseline as $property => $value) {
+            if (self::${$property} !== $value) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
      * Return the component caches cleared by a normal reset.
      *
      * @return array
