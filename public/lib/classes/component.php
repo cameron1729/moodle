@@ -2285,6 +2285,21 @@ $cache = ' . var_export($cache, true) . ';
         bool $includecore = false,
         bool $includedeprecated = false
     ): array {
+        self::init();
+        static $sources = [];
+        static $results = [];
+        $current = [self::$plugintypes, self::$plugins, self::$subsystems,
+            self::$deprecatedplugintypes, self::$deprecatedplugins];
+        if ($sources !== $current) {
+            $results = [];
+        }
+        // After a PHPUnit reset, use the restored arrays so later calls can skip comparing every entry.
+        $sources = $current;
+        $key = (int)$includecore + 2 * (int)$includedeprecated;
+        if (isset($results[$key])) {
+            return $results[$key];
+        }
+
         $componentnames = [];
         // Get all plugins.
         foreach (self::get_plugin_types() as $plugintype => $typedir) {
@@ -2309,7 +2324,7 @@ $cache = ' . var_export($cache, true) . ';
             }
         }
 
-        return $componentnames;
+        return $results[$key] = $componentnames;
     }
 
     /**
