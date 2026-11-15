@@ -49,6 +49,9 @@ final class manager implements
     /** @var ?manager the one instance of listener provider and dispatcher */
     private static $instance = null;
 
+    /** @var ?string Path to the hook cache file for this PHPUnit run. */
+    private static ?string $phpunitbootstrapcache = null;
+
     /** @var array list of callback definitions for each hook class. */
     private $allcallbacks = [];
 
@@ -81,6 +84,18 @@ final class manager implements
             self::$instance->init_standard_callbacks();
         }
         return self::$instance;
+    }
+
+    /**
+     * Enable metadata reuse only while bootstrapping an isolated PHPUnit process.
+     *
+     * @param string|null $path Path to the cache file, or null to stop using it.
+     */
+    public static function phpunit_set_bootstrap_cache(?string $path): void {
+        if (!PHPUNIT_TEST) {
+            throw new \coding_exception('Bootstrap cache is only available to PHPUnit.');
+        }
+        self::$phpunitbootstrapcache = $path;
     }
 
     /**
@@ -671,6 +686,9 @@ final class manager implements
      */
     protected function get_local_cache_path(): string {
         global $CFG;
+        if (PHPUNIT_TEST && self::$phpunitbootstrapcache !== null) {
+            return self::$phpunitbootstrapcache;
+        }
         return $CFG->localcachedir . '/hookcallbacks.php';
     }
 
@@ -681,6 +699,9 @@ final class manager implements
      */
     protected function get_shared_cache_path(): string {
         global $CFG;
+        if (PHPUNIT_TEST && self::$phpunitbootstrapcache !== null) {
+            return self::$phpunitbootstrapcache;
+        }
         return $CFG->cachedir . '/hookcallbacks.php';
     }
 
@@ -692,7 +713,7 @@ final class manager implements
      * @return bool
      */
     protected function should_cache(): bool {
-        if (PHPUNIT_TEST) {
+        if (PHPUNIT_TEST && self::$phpunitbootstrapcache === null) {
             return false;
         }
 

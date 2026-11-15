@@ -259,6 +259,47 @@ $CFG->langrev = -1;
 // Load test case stub classes and other stuff.
 require_once("$CFG->dirroot/lib/phpunit/lib.php");
 
+// Share this run's hook cache with isolated tests.
+if (!PHPUNIT_UTIL) {
+    (static function () use ($CFG): void {
+        $runid = PHPUNIT_ISOLATED_TEST ? getenv('MOODLE_PHPUNIT_HOOK_RUN') : bin2hex(random_bytes(16));
+        if (!is_string($runid) || !preg_match('/\A[0-9a-f]{32}\z/', $runid)) {
+            return;
+        }
+
+        $directory = $CFG->dataroot . '/phpunit';
+        if (!is_dir($directory) || !is_writable($directory)) {
+            return;
+        }
+
+        $path = $directory . '/hooks-' . $runid . '-' . sha1($CFG->dirroot) . '.json';
+
+        if (PHPUNIT_ISOLATED_TEST && !is_readable($path)) {
+            return;
+        }
+
+        \core\hook\manager::phpunit_set_bootstrap_cache($path);
+
+        if (!PHPUNIT_ISOLATED_TEST) {
+            $previous = getenv('MOODLE_PHPUNIT_HOOK_RUN');
+            putenv('MOODLE_PHPUNIT_HOOK_RUN=' . $runid);
+
+            $owner = getmypid();
+            register_shutdown_function(static function () use ($path, $owner, $previous): void {
+                if (getmypid() !== $owner) {
+                    return;
+                }
+
+                if (is_file($path)) {
+                    unlink($path);
+                }
+
+                putenv($previous === false ? 'MOODLE_PHPUNIT_HOOK_RUN' : 'MOODLE_PHPUNIT_HOOK_RUN=' . $previous);
+            });
+        }
+    })();
+}
+
 // Finish moodle init.
 define('ABORT_AFTER_CONFIG_CANCEL', true);
 if (isset($CFG->phpunit_profilingenabled) && $CFG->phpunit_profilingenabled) {
@@ -275,9 +316,10 @@ if (PHPUNIT_UTIL) {
 }
 
 // Make sure the hook manager gets initialised before anybody tries to override callbacks,
-// this is not using caches intentionally to help with development.
+// using a fresh cache each run so PHPUnit picks up edits to the hook definitions.
 // Note: We cannot use DI at this point in the bootstrap either.
 \core\hook\manager::get_instance();
+\core\hook\manager::phpunit_set_bootstrap_cache(null);
 
 // Is database and dataroot ready for testing?
 [$errorcode, $message] = \core\test\phpunit\phpunit_util::testing_ready_problem();
