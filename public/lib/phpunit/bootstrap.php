@@ -62,6 +62,20 @@ if (defined('PHPUNIT_TEST')) {
 /** PHPUnit testing framework active */
 define('PHPUNIT_TEST', true);
 
+(function () {
+    // Determine if this test is being run with isolation.
+    // This is tricky because neither PHPUnit, nor PHP provide an official way to work this out.
+    // PHPUnit does set a value, but not until later on and we need this earlier.
+    // PHPUnit runs isolated tests by creating a class on the fly and running it through proc_open as standard input.
+    // There is no other legitimate reason to run PHPUnit this way that I'm aware of.
+    // When run in this way, PHP sets the value of $_SERVER['PHP_SELF'] to "Standard input code".
+    // It has done this since 2016, and it is unlikely to change.
+    define(
+        'PHPUNIT_ISOLATED_TEST',
+        $_SERVER['PHP_SELF'] === 'Standard input code',
+    );
+})();
+
 if (!defined('PHPUNIT_UTIL')) {
     /** Identifies utility scripts - the database does not need to be initialised */
     define('PHPUNIT_UTIL', false);
@@ -242,19 +256,6 @@ $CFG->jsrev = 1;
 // PHPUnit clears caches between tests, so language strings only need request caching.
 $CFG->langrev = -1;
 
-(function () {
-    // Determine if this test is being run with isolation.
-    // This is tricky because neither PHPUnit, nor PHP provide an official way to work this out.
-    // PHPUnit does set a value, but not until later on and we need this earlier.
-    // PHPUnit runs isolated tests by creating a class on the fly and running it through proc_open as standard input.
-    // There is no other legitimate reason to run PHPUnit this way that I'm aware of.
-    // When run in this way, PHP sets the value of $_SERVER['PHP_SELF'] to "Standard input code".
-    // It has done this since 2016, and it is unlikely to change.
-    define(
-        'PHPUNIT_ISOLATED_TEST',
-        $_SERVER['PHP_SELF'] === 'Standard input code',
-    );
-})();
 
 // Load test case stub classes and other stuff.
 require_once("$CFG->dirroot/lib/phpunit/lib.php");
@@ -273,6 +274,7 @@ if (!PHPUNIT_UTIL) {
         }
 
         $path = $directory . '/hooks-' . $runid . '-' . sha1($CFG->dirroot) . '.json';
+        $componentpath = $directory . '/components-' . $runid . '-' . sha1($CFG->dirroot) . '.ser';
 
         if (PHPUNIT_ISOLATED_TEST && !is_readable($path)) {
             return;
@@ -285,13 +287,15 @@ if (!PHPUNIT_UTIL) {
             putenv('MOODLE_PHPUNIT_HOOK_RUN=' . $runid);
 
             $owner = getmypid();
-            register_shutdown_function(static function () use ($path, $owner, $previous): void {
+            register_shutdown_function(static function () use ($path, $componentpath, $owner, $previous): void {
                 if (getmypid() !== $owner) {
                     return;
                 }
 
-                if (is_file($path)) {
-                    unlink($path);
+                foreach ([$path, $componentpath, $componentpath . '.tmp'] as $cachepath) {
+                    if (is_file($cachepath)) {
+                        unlink($cachepath);
+                    }
                 }
 
                 putenv($previous === false ? 'MOODLE_PHPUNIT_HOOK_RUN' : 'MOODLE_PHPUNIT_HOOK_RUN=' . $previous);
