@@ -1544,6 +1544,10 @@ abstract class moodle_database {
     public function get_records_menu($table, ?array $conditions=null, $sort='', $fields='*', $limitfrom=0, $limitnum=0) {
         $menu = array();
         if ($records = $this->get_records($table, $conditions, $sort, $fields, $limitfrom, $limitnum)) {
+            $columns = array_keys((array)$records[array_key_first($records)]);
+            if (count($columns) >= 2) {
+                return array_column($records, $columns[1], $columns[0]);
+            }
             foreach ($records as $record) {
                 $record = (array)$record;
                 $key   = array_shift($record);
@@ -1573,6 +1577,10 @@ abstract class moodle_database {
     public function get_records_select_menu($table, $select, ?array $params=null, $sort='', $fields='*', $limitfrom=0, $limitnum=0) {
         $menu = array();
         if ($records = $this->get_records_select($table, $select, $params, $sort, $fields, $limitfrom, $limitnum)) {
+            $columns = array_keys((array)$records[array_key_first($records)]);
+            if (count($columns) >= 2) {
+                return array_column($records, $columns[1], $columns[0]);
+            }
             foreach ($records as $record) {
                 $record = (array)$record;
                 $key   = array_shift($record);
@@ -1599,6 +1607,10 @@ abstract class moodle_database {
     public function get_records_sql_menu($sql, ?array $params=null, $limitfrom=0, $limitnum=0) {
         $menu = array();
         if ($records = $this->get_records_sql($sql, $params, $limitfrom, $limitnum)) {
+            $columns = array_keys((array)$records[array_key_first($records)]);
+            if (count($columns) >= 2) {
+                return array_column($records, $columns[1], $columns[0]);
+            }
             foreach ($records as $record) {
                 $record = (array)$record;
                 $key   = array_shift($record);
