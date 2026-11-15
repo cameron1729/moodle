@@ -228,6 +228,8 @@ ini_set('log_errors', '1');
 // Some ugly hacks.
 $CFG->themerev = 1;
 $CFG->jsrev = 1;
+// PHPUnit clears caches between tests, so language strings only need request caching.
+$CFG->langrev = -1;
 
 (function () {
     // Determine if this test is being run with isolation.
