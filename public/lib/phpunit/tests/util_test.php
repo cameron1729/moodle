@@ -33,6 +33,8 @@ final class util_test extends \advanced_testcase {
         global $CFG;
 
         $this->resetAfterTest();
+        $config = \core_cache\factory::instance()->create_config_instance();
+        $config->set_definition_mappings('core/roledefs', ['default_application']);
         $cache = \cache::make('core', 'roledefs');
         $cache->set('reset_purge', 'changed');
         $definitionpath = $CFG->cachedir . '/cachestore_file/default_application/core_roledefs';
@@ -113,11 +115,15 @@ final class util_test extends \advanced_testcase {
         try {
             $CFG->cachedir = $externalpath;
             \core_cache\factory::reset();
+            $config = \core_cache\factory::instance()->create_config_instance();
+            $config->set_definition_mappings('core/roledefs', ['default_application']);
             $cache = \cache::make('core', 'roledefs');
             $this->assertTrue($cache->set('reset_purge', 'changed'));
 
             phpunit_util::reset_dataroot();
 
+            $config = \core_cache\factory::instance()->create_config_instance();
+            $config->set_definition_mappings('core/roledefs', ['default_application']);
             $this->assertFalse(\cache::make('core', 'roledefs')->get('reset_purge'));
         } finally {
             $CFG->cachedir = $originalcachedir;
