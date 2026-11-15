@@ -28,8 +28,6 @@ use invalid_response_exception;
  * @copyright  2019 Victor Deniz <victor@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \core_h5p\core
- *
- * @runTestsInSeparateProcesses
  */
 final class h5p_core_test extends \advanced_testcase {
 

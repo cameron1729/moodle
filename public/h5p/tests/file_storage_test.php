@@ -32,7 +32,6 @@ use zip_archive;
  * @category   test
  * @copyright  2019 Victor Deniz <victor@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- * @runTestsInSeparateProcesses
  * @covers \core_h5p\file_storage
  */
 final class file_storage_test extends \advanced_testcase {

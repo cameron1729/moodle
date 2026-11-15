@@ -34,8 +34,6 @@ use core_h5p\local\library\autoloader;
  * @package    core_h5p
  * @copyright  2020 Victor Deniz <victor@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
- *
- * @runTestsInSeparateProcesses
  */
 final class editor_framework_test extends \advanced_testcase {
 

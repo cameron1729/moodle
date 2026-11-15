@@ -31,7 +31,6 @@ use Moodle\H5PDisplayOptionBehaviour;
  * @copyright  2019 Mihail Geshoski <mihail@moodle.com>
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers     \core_h5p\framework
- * @runTestsInSeparateProcesses
  */
 final class framework_test extends \advanced_testcase {
 
