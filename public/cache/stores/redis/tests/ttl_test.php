@@ -30,6 +30,7 @@ use core_cache\definition;
  * @copyright 2021 The Open University
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @covers \cachestore_redis
+ * @requires extension redis
  */
 final class ttl_test extends \advanced_testcase {
     /** @var \cachestore_redis|null Cache store  */

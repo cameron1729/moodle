@@ -30,6 +30,15 @@ use core_h5p\h5p_test_factory;
  */
 final class h5p_get_content_types_task_test extends \advanced_testcase {
 
+    #[\Override]
+    public static function setUpBeforeClass(): void {
+        parent::setUpBeforeClass();
+
+        if (!PHPUNIT_LONGTEST) {
+            self::markTestSkipped('PHPUNIT_LONGTEST is not defined');
+        }
+    }
+
     protected function setup(): void {
         global $CFG;
         parent::setUp();
@@ -45,11 +54,6 @@ final class h5p_get_content_types_task_test extends \advanced_testcase {
      * return void
      */
     public function test_task_execution(): void {
-
-        if (!PHPUNIT_LONGTEST) {
-            $this->markTestSkipped('PHPUNIT_LONGTEST is not defined');
-        }
-
         $this->resetAfterTest();
 
         // Fetch generator.

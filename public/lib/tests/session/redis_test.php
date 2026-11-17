@@ -36,6 +36,7 @@ use RedisException;
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  * @runClassInSeparateProcess
  * @covers \core\session\redis
+ * @requires extension redis
  */
 final class redis_test extends \advanced_testcase {
     /** @var string $keyprefix This key prefix used when testing Redis */
@@ -50,23 +51,25 @@ final class redis_test extends \advanced_testcase {
     protected int $lockexpire = 70;
 
     #[\Override]
-    public function setUp(): void {
-        global $CFG;
-        parent::setUp();
+    public static function setUpBeforeClass(): void {
+        parent::setUpBeforeClass();
 
-        if (!extension_loaded('redis')) {
-            $this->markTestSkipped('Redis extension not loaded.');
-        }
         if (!defined('TEST_SESSION_REDIS_HOST')) {
-            $this->markTestSkipped('Session test server not set. define: TEST_SESSION_REDIS_HOST');
+            self::markTestSkipped('Session test server not set. define: TEST_SESSION_REDIS_HOST');
         }
         $version = phpversion('Redis');
         if (!$version) {
-            $this->markTestSkipped('Redis extension version missing');
+            self::markTestSkipped('Redis extension version missing');
         } else if (version_compare($version, \core\session\redis::REDIS_MIN_EXTENSION_VERSION) <= 0) {
-            $this->markTestSkipped('Redis extension version must be at least ' . \core\session\redis::REDIS_MIN_EXTENSION_VERSION .
+            self::markTestSkipped('Redis extension version must be at least ' . \core\session\redis::REDIS_MIN_EXTENSION_VERSION .
                 ': now running "' . $version . '"');
         }
+    }
+
+    #[\Override]
+    public function setUp(): void {
+        global $CFG;
+        parent::setUp();
 
         $this->resetAfterTest();
 

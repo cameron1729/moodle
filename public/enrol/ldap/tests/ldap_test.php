@@ -63,13 +63,10 @@ final class ldap_test extends \advanced_testcase {
      * @dataProvider enrol_ldap_provider
      * @param int $pagesize Value to be configured in settings controlling page size.
      * @param int $subcontext Value to be configured in settings controlling searching in subcontexts.
+     * @requires extension ldap
      */
     public function test_enrol_ldap(int $pagesize, int $subcontext): void {
         global $CFG, $DB;
-
-        if (!extension_loaded('ldap')) {
-            $this->markTestSkipped('LDAP extension is not loaded.');
-        }
 
         $this->resetAfterTest();
 

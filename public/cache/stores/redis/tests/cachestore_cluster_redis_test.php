@@ -43,6 +43,7 @@ require_once(__DIR__ . '/../lib.php');
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  *
  * @coversDefaultClass \cachestore_redis
+ * @requires extension redis
  */
 final class cachestore_cluster_redis_test extends \advanced_testcase {
     /**

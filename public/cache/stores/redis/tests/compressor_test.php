@@ -36,6 +36,7 @@ require_once(__DIR__.'/../lib.php');
  * @copyright 2018 Catalyst IT Australia {@link http://www.catalyst-au.net}
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\RequiresPhpExtension('redis')]
 final class compressor_test extends \advanced_testcase {
     /** @var null|\cachestore_redis */
     protected ?cachestore_redis $store = null;
@@ -234,7 +235,6 @@ final class compressor_test extends \advanced_testcase {
      * Test we can use get and set with all combinations.
      *
      * @dataProvider provider_for_tests_setget
-     * @requires extension Redis
      * @param string $name
      * @param int $serializer
      * @param int $compressor
@@ -259,7 +259,6 @@ final class compressor_test extends \advanced_testcase {
      * Test we can use get and set many with all combinations.
      *
      * @dataProvider provider_for_tests_setget
-     * @requires extension Redis
      * @param string $name
      * @param int $serializer
      * @param int $compressor

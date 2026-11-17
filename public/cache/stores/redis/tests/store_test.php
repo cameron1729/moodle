@@ -37,6 +37,7 @@ require_once(__DIR__.'/../lib.php');
  * @covers    \cachestore_redis
  * @copyright Copyright (c) 2015 Moodlerooms Inc. (http://www.moodlerooms.com)
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @requires extension redis
  */
 final class store_test extends \cachestore_tests {
     /**
