@@ -228,7 +228,6 @@ final class table_log_test extends advanced_testcase {
         global $DB;
         parent::setUp();
         $this->resetAfterTest();
-        $this->preventResetByRollback(); // This is to ensure that we can actually trigger event and record them in the log store.
         $this->courses[self::COURSE_SEPARATE_GROUP] = $this->getDataGenerator()->create_course(['groupmode' => SEPARATEGROUPS]);
         $this->courses[self::COURSE_VISIBLE_GROUP] = $this->getDataGenerator()->create_course(['groupmode' => VISIBLEGROUPS]);
         $this->courses[self::COURSE_NO_GROUP] = $this->getDataGenerator()->create_course();
@@ -269,9 +268,12 @@ final class table_log_test extends advanced_testcase {
         }
         // Configure log store.
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
-        get_log_manager(true);
+        $manager = get_log_manager(true);
+        $stores = $manager->get_readers();
+        $store = $stores['logstore_standard'];
         $DB->delete_records('logstore_standard_log');
 
+        // Write fixtures directly so the visibility tests can reset by rollback.
         foreach ($this->courses as $course) {
             foreach ($this->users as $user) {
                 $eventdata = [
@@ -279,7 +281,7 @@ final class table_log_test extends advanced_testcase {
                     'userid' => $user->id,
                 ];
                 $event = \core\event\course_viewed::create($eventdata);
-                $event->trigger();
+                $store->write($event);
             }
         }
     }
@@ -327,7 +329,6 @@ final class table_log_test extends advanced_testcase {
      */
     public function test_get_deleted_course_logs(): void {
         global $DB, $PAGE;
-        $this->preventResetByRollback(); // Ensure events can be recorded in log store.
 
         // Configure log store and user.
         $manager = get_log_manager();
@@ -338,7 +339,14 @@ final class table_log_test extends advanced_testcase {
         // Set and delete course.
         $course = reset($this->courses);
         $deletedcourseid = $course->id;
+        $sink = $this->redirectEvents();
         delete_course($course, false);
+        $sink->close();
+
+        // Store the actual deletion events without committing the test transaction.
+        foreach ($sink->get_events() as $event) {
+            $store->write($event);
+        }
         $this->assertFalse($DB->record_exists('course', ['id' => $deletedcourseid]));
 
         // Test rendering.

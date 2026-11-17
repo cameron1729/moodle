@@ -61,7 +61,6 @@ final class lib_test extends \advanced_testcase {
     public function test_report_get_until(): void {
         global $DB;
         $this->resetAfterTest();
-        $this->preventResetByRollback();
         $now = time();
 
         // Configure log store.
@@ -81,8 +80,9 @@ final class lib_test extends \advanced_testcase {
         // There is no record in the log table at this stage so until date is supposed to be equal to CUTOFF date.
         $this->assertLessThanOrEqual(time() - \report_loglive_renderable::CUTOFF, $until);
 
-        // Create a user, store the event and re-build the report.
-        $this->getDataGenerator()->create_user();
+        // Write the fixture directly so the test can reset by rollback.
+        $user = $this->getDataGenerator()->create_user();
+        $store->write(\core\event\user_created::create_from_userid($user->id));
         $store->flush();
         $table->query_db(100);
         $until = $table->get_until();
