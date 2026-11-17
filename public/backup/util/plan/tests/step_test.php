@@ -107,6 +107,8 @@ final class step_test extends \advanced_testcase {
     /**
      * test restore_step class, decrypt method
      */
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('openssl')]
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('hash')]
     public function test_restore_step_decrypt(): void {
 
         $this->resetAfterTest(true);

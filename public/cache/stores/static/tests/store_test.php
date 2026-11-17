@@ -119,11 +119,8 @@ final class store_test extends \cachestore_tests {
     /**
      * Simple test to verify igbinary availability and check basic serialization is working ok.
      */
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('igbinary')]
     public function test_igbinary_serializer(): void {
-        // Skip if igbinary is not available.
-        if (!extension_loaded('igbinary')) {
-            $this->markTestSkipped('Cannot test igbinary serializer. Extension missing');
-        }
         // Prepare the static instance.
         $defid = 'phpunit/igbinary';
         $config = \cache_config_testing::instance();

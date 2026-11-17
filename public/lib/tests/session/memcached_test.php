@@ -36,6 +36,7 @@ use core\tests\session\mock_handler;
  */
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 #[\PHPUnit\Framework\Attributes\CoversClass(memcached::class)]
+#[\PHPUnit\Framework\Attributes\RequiresPhpExtension('memcached')]
 final class memcached_test extends \advanced_testcase {
     /** @var memcached|null $memcachedession An instance of the memcached session or null if not initialized. */
     private ?memcached $memcachedession = null;
@@ -50,23 +51,24 @@ final class memcached_test extends \advanced_testcase {
     private string $keyprefix = 'memc.sess.key.';
 
     #[\Override]
+    public static function setUpBeforeClass(): void {
+        parent::setUpBeforeClass();
+
+        $version = phpversion('memcached');
+        if (!$version || version_compare($version, '2.0') < 0) {
+            self::markTestSkipped('memcached extension version must be at least 2.0');
+        }
+
+        if (!defined('TEST_SESSION_MEMCACHED_SERVER')) {
+            self::markTestSkipped('Session test server not set. define: TEST_SESSION_MEMCACHED_SERVER');
+        }
+    }
+
+    #[\Override]
     public function setUp(): void {
         global $CFG;
         parent::setUp();
         $this->resetAfterTest();
-
-        if (!extension_loaded('memcached')) {
-            $this->markTestSkipped('memcached extension is not loaded');
-        }
-
-        $version = phpversion('memcached');
-        if (!$version || version_compare($version, '2.0') < 0) {
-            $this->markTestSkipped('memcached extension version must be at least 2.0');
-        }
-
-        if (!defined('TEST_SESSION_MEMCACHED_SERVER')) {
-            $this->markTestSkipped('Session test server not set. define: TEST_SESSION_MEMCACHED_SERVER');
-        }
 
         if (defined('TEST_SESSION_MEMCACHED_PREFIX')) {
             $this->keyprefix = TEST_SESSION_MEMCACHED_PREFIX;
