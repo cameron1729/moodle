@@ -55,7 +55,6 @@ final class provider_test extends provider_testcase {
     public function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
-        $this->preventResetByRollback(); // Logging waits till the transaction gets committed.
     }
 
     public function test_get_contexts_for_userid(): void {
@@ -65,12 +64,12 @@ final class provider_test extends provider_testcase {
         $c1ctx = \context_course::instance($c1->id);
 
         $this->enable_logging();
-        $manager = get_log_manager(true);
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
         $this->setUser($u1);
         $this->assertEmpty(provider::get_contexts_for_userid($u1->id)->get_contextids());
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
         $this->assertEquals($c1ctx->id, provider::get_contexts_for_userid($u1->id)->get_contextids()[0]);
     }
 
@@ -82,19 +81,19 @@ final class provider_test extends provider_testcase {
         $c1ctx = \context_course::instance($c1->id);
 
         $this->enable_logging();
-        $manager = get_log_manager(true);
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
         // User 1 is the author.
         $this->setUser($u1);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
 
         // User 2 is the author.
         $this->setUser($u2);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
 
         // Confirm data present.
         $this->assertTrue($DB->record_exists('logstore_standard_log', ['userid' => $u1->id, 'contextid' => $c1ctx->id]));
@@ -116,19 +115,19 @@ final class provider_test extends provider_testcase {
         $c1ctx = \context_course::instance($c1->id);
 
         $this->enable_logging();
-        $manager = get_log_manager(true);
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
         // User 1 is the author.
         $this->setUser($u1);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
 
         // User 2 is the author.
         $this->setUser($u2);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
 
         // Confirm data present.
         $this->assertTrue($DB->record_exists('logstore_standard_log', ['contextid' => $c1ctx->id]));
@@ -150,12 +149,12 @@ final class provider_test extends provider_testcase {
 
         $path = [get_string('privacy:path:logs', 'tool_log'), get_string('pluginname', 'logstore_standard')];
         $this->enable_logging();
-        $manager = get_log_manager(true);
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
         // User 1 is the author.
         $this->setUser($u1);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx, 'other' => ['i' => 123]]);
-        $e->trigger();
+        $store->write($e);
 
         // Confirm data present for u1.
         provider::export_user_data(new approved_contextlist($u1, 'tool_log', [$c1ctx->id]));
