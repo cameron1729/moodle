@@ -79,7 +79,6 @@ final class course_request_test extends \advanced_testcase {
         global $DB;
 
         $this->resetAfterTest(true);
-        $this->preventResetByRollback();
 
         $this->mock_clock_with_frozen(1622502000);
 
@@ -188,7 +187,6 @@ final class course_request_test extends \advanced_testcase {
     public function test_reject_request(): void {
         global $DB;
         $this->resetAfterTest(true);
-        $this->preventResetByRollback();
 
         $this->setAdminUser();
         set_config('enablecourserequests', 1);

@@ -384,9 +384,6 @@ final class externallib_test extends \core_external\tests\externallib_testcase {
 
         $this->resetAfterTest(true);
 
-        // Transactions used in tests, tell phpunit use alternative reset method.
-        $this->preventResetByRollback();
-
         $user1 = self::getDataGenerator()->create_user();
         $user2 = self::getDataGenerator()->create_user();
 
