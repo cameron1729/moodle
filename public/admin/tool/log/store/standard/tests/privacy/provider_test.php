@@ -51,7 +51,6 @@ final class provider_test extends provider_testcase {
     public function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
-        $this->preventResetByRollback(); // Logging waits till the transaction gets committed.
     }
 
     public function test_get_contexts_for_userid(): void {
@@ -72,29 +71,29 @@ final class provider_test extends provider_testcase {
         $cm2ctx = \context_module::instance($cm2->cmid);
 
         $this->enable_logging();
-        $manager = get_log_manager(true);
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
         // User 1 is the author.
         $this->setUser($u1);
         $this->assert_contextlist_equals($this->get_contextlist_for_user($u1), []);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $cm1ctx]);
-        $e->trigger();
+        $store->write($e);
         $this->assert_contextlist_equals($this->get_contextlist_for_user($u1), [$cm1ctx]);
 
         // User 2 is the related user.
         $this->setUser(0);
         $this->assert_contextlist_equals($this->get_contextlist_for_user($u2), []);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $cm2ctx, 'relateduserid' => $u2->id]);
-        $e->trigger();
+        $store->write($e);
         $this->assert_contextlist_equals($this->get_contextlist_for_user($u2), [$cm2ctx]);
 
         // Admin user is the real user.
         $this->assert_contextlist_equals($this->get_contextlist_for_user($admin), []);
         $this->assert_contextlist_equals($this->get_contextlist_for_user($u3), []);
         $this->setAdminUser();
-        \core\session\manager::loginas($u3->id, $sysctx);
+        $this->loginas_with_logging($u3->id, $sysctx);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
         $this->assert_contextlist_equals($this->get_contextlist_for_user($admin), [$sysctx, $c1ctx]);
         $this->assert_contextlist_equals($this->get_contextlist_for_user($u3), [$sysctx, $c1ctx]);
 
@@ -103,9 +102,9 @@ final class provider_test extends provider_testcase {
         $this->assert_contextlist_equals($this->get_contextlist_for_user($u3), [$sysctx, $c1ctx]);
         $this->assert_contextlist_equals($this->get_contextlist_for_user($admin), [$sysctx, $c1ctx]);
         $this->setAdminUser();
-        \core\session\manager::loginas($u1->id, \context_system::instance());
+        $this->loginas_with_logging($u1->id, \context_system::instance());
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c2ctx, 'relateduserid' => $u3->id]);
-        $e->trigger();
+        $store->write($e);
         $this->assert_contextlist_equals($this->get_contextlist_for_user($u1), [$sysctx, $cm1ctx, $c2ctx]);
         $this->assert_contextlist_equals($this->get_contextlist_for_user($u3), [$sysctx, $c1ctx, $c2ctx]);
         $this->assert_contextlist_equals($this->get_contextlist_for_user($admin), [$sysctx, $c1ctx, $c2ctx]);
@@ -124,7 +123,7 @@ final class provider_test extends provider_testcase {
         $c1ctx = \context_course::instance($c1->id);
 
         $this->enable_logging();
-        $manager = get_log_manager(true);
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
         $userlist = new \core_privacy\local\request\userlist($sysctx, 'logstore_standard_log');
         $userids = $userlist->get_userids();
@@ -135,20 +134,20 @@ final class provider_test extends provider_testcase {
         // User one should be added (userid).
         $this->setUser($u1);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $sysctx]);
-        $e->trigger();
+        $store->write($e);
         // User two (userids) and three (relateduserid) should be added.
         $this->setUser($u2);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $sysctx, 'relateduserid' => $u3->id]);
-        $e->trigger();
+        $store->write($e);
         // The admin user should be added (realuserid).
         $this->setAdminUser();
-        \core\session\manager::loginas($u2->id, \context_system::instance());
+        $this->loginas_with_logging($u2->id, \context_system::instance());
         $e = \logstore_standard\event\unittest_executed::create(['context' => $sysctx]);
-        $e->trigger();
+        $store->write($e);
         // Set off an event in a different context. User 4 should not be returned below.
         $this->setUser($u4);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
 
         provider::add_userids_for_context($userlist);
         $userids = $userlist->get_userids();
@@ -168,23 +167,23 @@ final class provider_test extends provider_testcase {
         $c2ctx = \context_course::instance($c2->id);
 
         $this->enable_logging();
-        $manager = get_log_manager(true);
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
         // User 1 is the author.
         $this->setUser($u1);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c2ctx]);
-        $e->trigger();
+        $store->write($e);
 
         // User 2 is the author.
         $this->setUser($u2);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c2ctx]);
-        $e->trigger();
+        $store->write($e);
 
         // Confirm data present.
         $this->assertTrue($DB->record_exists('logstore_standard_log', ['userid' => $u1->id, 'contextid' => $c1ctx->id]));
@@ -209,23 +208,23 @@ final class provider_test extends provider_testcase {
         $c2ctx = \context_course::instance($c2->id);
 
         $this->enable_logging();
-        $manager = get_log_manager(true);
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
         // User 1 is the author.
         $this->setUser($u1);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c2ctx]);
-        $e->trigger();
+        $store->write($e);
 
         // User 2 is the author.
         $this->setUser($u2);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c2ctx]);
-        $e->trigger();
+        $store->write($e);
 
         // Confirm data present.
         $this->assertTrue($DB->record_exists('logstore_standard_log', ['contextid' => $c1ctx->id]));
@@ -252,20 +251,20 @@ final class provider_test extends provider_testcase {
         $c1ctx = \context_course::instance($course->id);
 
         $this->enable_logging();
-        $manager = get_log_manager(true);
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
         $this->setUser($u1);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $sysctx]);
-        $e->trigger();
+        $store->write($e);
         $this->setUser($u2);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $sysctx]);
-        $e->trigger();
+        $store->write($e);
         $this->setUser($u3);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $sysctx]);
-        $e->trigger();
+        $store->write($e);
         $this->setUser($u4);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx]);
-        $e->trigger();
+        $store->write($e);
 
         // Check that four records were created.
         $this->assertEquals(4, $DB->count_records('logstore_standard_log'));
@@ -299,25 +298,25 @@ final class provider_test extends provider_testcase {
 
         $path = [get_string('privacy:path:logs', 'tool_log'), get_string('pluginname', 'logstore_standard')];
         $this->enable_logging();
-        $manager = get_log_manager(true);
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
         // User 1 is the author.
         $this->setUser($u1);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx, 'other' => ['i' => 0]]);
-        $e->trigger();
+        $store->write($e);
 
         // User 2 is related.
         $this->setUser(0);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx, 'relateduserid' => $u2->id,
             'other' => ['i' => 1]]);
-        $e->trigger();
+        $store->write($e);
 
         // Admin user masquerades u3, which is related to u4.
         $this->setAdminUser();
-        \core\session\manager::loginas($u3->id, $sysctx);
+        $this->loginas_with_logging($u3->id, $sysctx);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c1ctx, 'relateduserid' => $u4->id,
             'other' => ['i' => 2]]);
-        $e->trigger();
+        $store->write($e);
 
         // Confirm data present for u1.
         provider::export_user_data(new approved_contextlist($u1, 'logstore_standard', [$c2ctx->id, $c1ctx->id]));
@@ -369,12 +368,12 @@ final class provider_test extends provider_testcase {
         $this->setUser($u1);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c2ctx, 'relateduserid' => $u2->id,
             'anonymous' => true]);
-        $e->trigger();
+        $store->write($e);
         $this->setAdminUser();
-        \core\session\manager::loginas($u3->id, $sysctx);
+        $this->loginas_with_logging($u3->id, $sysctx);
         $e = \logstore_standard\event\unittest_executed::create(['context' => $c2ctx, 'relateduserid' => $u4->id,
             'anonymous' => true]);
-        $e->trigger();
+        $store->write($e);
 
         // Confirm data present for u1.
         provider::export_user_data(new approved_contextlist($u1, 'logstore_standard', [$c2ctx->id]));
@@ -459,5 +458,22 @@ final class provider_test extends provider_testcase {
         $contextlist = new contextlist();
         provider::add_contexts_for_userid($contextlist, $user->id);
         return $contextlist;
+    }
+
+    /**
+     * Log in as another user and write the resulting events without committing.
+     *
+     * @param int $userid User to log in as.
+     * @param \context $context Context of the login.
+     */
+    private function loginas_with_logging(int $userid, \context $context): void {
+        $sink = $this->redirectEvents();
+        \core\session\manager::loginas($userid, $context);
+        $sink->close();
+
+        $store = get_log_manager()->get_readers()['logstore_standard'];
+        foreach ($sink->get_events() as $event) {
+            $store->write($event);
+        }
     }
 }
