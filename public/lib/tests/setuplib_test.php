@@ -482,10 +482,8 @@ final class setuplib_test extends \advanced_testcase {
     /**
      * Test the \core\uuid::generate_uuid_via_pecl_uuid_extension() function.
      */
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension('uuid')]
     public function test_core_uuid_generate_uuid_via_pecl_uuid_extension(): void {
-        if (!extension_loaded('uuid')) {
-            $this->markTestSkipped("PHP 'uuid' extension not loaded.");
-        }
         if (!function_exists('uuid_time')) {
             $this->markTestSkipped("PHP PECL 'uuid' extension not loaded.");
         }
