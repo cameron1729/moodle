@@ -90,12 +90,10 @@ final class handler_test extends advanced_testcase {
     public function test_process_statements(): void {
 
         $this->resetAfterTest();
-        $this->preventResetByRollback(); // Logging waits till the transaction gets committed.
 
         $user = $this->getDataGenerator()->create_user();
 
-        $testhelper = new test_helper();
-        $testhelper->init_log();
+        $sink = $this->redirectEvents();
 
         // Generate a 2 statements array (one accepted one not).
         $statements = [];
@@ -114,24 +112,27 @@ final class handler_test extends advanced_testcase {
 
         $handler = handler::create('fake_component');
         $result = $handler->process_statements($statements);
+        $sink->close();
 
         // Check results.
         $this->assertCount(2, $result);
         $this->assertEquals(true, $result[0]);
         $this->assertEquals(false, $result[1]);
 
-        // Check log entries.
-        /** @var \core_xapi\event\xapi_test_statement_post $log */
-        $log = $testhelper->get_last_log_entry();
-        $this->assertNotEmpty($log);
+        // Check emitted events.
+        $events = array_filter(
+            $sink->get_events(),
+            static fn($event) => $event instanceof \core_xapi\event\xapi_test_statement_post,
+        );
+        $event = end($events);
+        $this->assertNotEmpty($event);
 
-        // Validate statement information on log.
-        $value = $log->get_name();
+        // Validate statement information on the event.
+        $value = $event->get_name();
         $this->assertEquals($value, 'xAPI test statement');
-        $value = $log->get_description();
-        // Due to logstore limitation, event must use a real component (core_xapi).
+        $value = $event->get_description();
         $this->assertEquals($value, 'User \''.$user->id.'\' send a statement to component \'core_xapi\'');
-        $this->assertTrue($log->compare_statement($statement));
+        $this->assertTrue($event->compare_statement($statement));
     }
 
     /**

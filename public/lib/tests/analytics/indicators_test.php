@@ -35,20 +35,17 @@ final class indicators_test extends \advanced_testcase {
     /**
      * Test all core indicators.
      *
-     * Single method as it is significantly faster (from 13s to 5s) than having separate
-     * methods because of preventResetByRollback.
-     *
      * @return void
      */
     public function test_core_indicators(): void {
         global $DB;
 
-        $this->preventResetByRollback();
         $this->resetAfterTest(true);
         $this->setAdminuser();
 
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
         set_config('buffersize', 0, 'logstore_standard');
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
         $user1 = $this->getDataGenerator()->create_user();
         $user2 = $this->getDataGenerator()->create_user();
@@ -78,8 +75,10 @@ final class indicators_test extends \advanced_testcase {
         $this->assertEquals($indicator::get_min_value(), $values[$user1->id][0]);
         $this->assertEquals($indicator::get_min_value(), $values[$user2->id][0]);
 
-        \logstore_standard\event\unittest_executed::create(
-            array('context' => $coursecontext, 'userid' => $user1->id))->trigger();
+        $store->write(\logstore_standard\event\unittest_executed::create([
+            'context' => $coursecontext,
+            'userid' => $user1->id,
+        ]));
         list($values, $unused) = $indicator->calculate($sampleids, 'notrelevanthere');
         $this->assertEquals($indicator::get_max_value(), $values[$user1->id][0]);
         $this->assertEquals($indicator::get_min_value(), $values[$user2->id][0]);
@@ -110,8 +109,10 @@ final class indicators_test extends \advanced_testcase {
         $this->assertEquals($indicator::get_min_value(), $values[$user1->id][0]);
         $this->assertEquals($indicator::get_min_value(), $values[$user2->id][0]);
 
-        \logstore_standard\event\unittest_executed::create(
-            array('context' => $coursecontext, 'userid' => $user1->id))->trigger();
+        $store->write(\logstore_standard\event\unittest_executed::create([
+            'context' => $coursecontext,
+            'userid' => $user1->id,
+        ]));
         list($values, $unused) = $indicator->calculate($sampleids, 'notrelevanthere');
         $this->assertEquals($indicator::get_max_value(), $values[$user1->id][0]);
         $this->assertEquals($indicator::get_min_value(), $values[$user2->id][0]);
@@ -169,8 +170,10 @@ final class indicators_test extends \advanced_testcase {
         // Min value if no logs are found.
         $this->assertEquals($indicator::get_min_value(), $values[$user1->id][0]);
 
-        \logstore_standard\event\unittest_executed::create(
-            array('context' => \context_course::instance($course->id), 'userid' => $user1->id))->trigger();
+        $store->write(\logstore_standard\event\unittest_executed::create([
+            'context' => \context_course::instance($course->id),
+            'userid' => $user1->id,
+        ]));
         // Max value if logs are found before the end time.
         list($values, $unused) = $indicator->calculate($sampleids, 'notrelevanthere', false, time() + 10);
         $this->assertEquals($indicator::get_max_value(), $values[$user1->id][0]);
@@ -201,8 +204,10 @@ final class indicators_test extends \advanced_testcase {
         $beforecourseeventcreate = time();
         sleep(1);
 
-        \logstore_standard\event\unittest_executed::create(
-            array('context' => $coursecontext1, 'userid' => $user1->id))->trigger();
+        $store->write(\logstore_standard\event\unittest_executed::create([
+            'context' => $coursecontext1,
+            'userid' => $user1->id,
+        ]));
         list($values, $unused) = $indicator->calculate($sampleids, 'user');
         $this->assertEquals($indicator::get_max_value(), $values[$user1->id][0]);
         $this->assertEquals($indicator::get_min_value(), $values[$user2->id][0]);
@@ -256,8 +261,10 @@ final class indicators_test extends \advanced_testcase {
         $beforecourseeventcreate = time();
         sleep(1);
 
-        \logstore_standard\event\unittest_executed::create(
-            array('context' => $activity1context, 'userid' => $user1->id))->trigger();
+        $store->write(\logstore_standard\event\unittest_executed::create([
+            'context' => $activity1context,
+            'userid' => $user1->id,
+        ]));
         list($values, $unused) = $indicator->calculate($sampleids, 'user');
         $this->assertEquals($indicator::get_max_value(), $values[$user1->id][0]);
         $this->assertEquals($indicator::get_min_value(), $values[$user2->id][0]);
@@ -317,16 +324,20 @@ final class indicators_test extends \advanced_testcase {
         $this->assertEquals($indicator::get_min_value(), $values[$user2->id][0]);
 
         // 1/3 score for more than 0 accesses.
-        \core\event\course_viewed::create(
-            array('context' => $coursecontext, 'userid' => $user1->id))->trigger();
+        $store->write(\core\event\course_viewed::create([
+            'context' => $coursecontext,
+            'userid' => $user1->id,
+        ]));
         list($values, $unused) = $indicator->calculate($sampleids, 'user', $startdate, $enddate);
         $this->assertEquals(-0.33, $values[$user1->id][0]);
         $this->assertEquals($indicator::get_min_value(), $values[$user2->id][0]);
 
         // 2/3 score for more than 1 access per week.
         for ($i = 0; $i < 12; $i++) {
-            \core\event\course_viewed::create(
-                array('context' => $coursecontext, 'userid' => $user1->id))->trigger();
+            $store->write(\core\event\course_viewed::create([
+                'context' => $coursecontext,
+                'userid' => $user1->id,
+            ]));
         }
         list($values, $unused) = $indicator->calculate($sampleids, 'user', $startdate, $enddate);
         $this->assertEquals(0.33, $values[$user1->id][0]);
@@ -334,8 +345,10 @@ final class indicators_test extends \advanced_testcase {
 
         // 100% score for tons of accesses during this period (3 logs per access * 4 weeks * 10 accesses).
         for ($i = 0; $i < (3 * 10 * 4); $i++) {
-            \core\event\course_viewed::create(
-                array('context' => $coursecontext, 'userid' => $user1->id))->trigger();
+            $store->write(\core\event\course_viewed::create([
+                'context' => $coursecontext,
+                'userid' => $user1->id,
+            ]));
         }
         list($values, $unused) = $indicator->calculate($sampleids, 'user', $startdate, $enddate);
         $this->assertEquals($indicator::get_max_value(), $values[$user1->id][0]);
