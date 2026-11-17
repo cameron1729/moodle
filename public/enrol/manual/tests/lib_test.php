@@ -330,7 +330,6 @@ final class lib_test extends \advanced_testcase {
     public function test_send_expiry_notifications(): void {
         global $DB, $CFG;
         $this->resetAfterTest();
-        $this->preventResetByRollback(); // Messaging does not like transactions...
 
         $trace = new \null_progress_trace();
 

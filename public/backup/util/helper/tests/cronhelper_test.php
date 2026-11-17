@@ -338,13 +338,18 @@ final class cronhelper_test extends \advanced_testcase {
      */
     public function test_is_course_modified(): void {
         $this->resetAfterTest();
-        $this->preventResetByRollback();
 
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
         set_config('buffersize', 0, 'logstore_standard');
         set_config('logguests', 1, 'logstore_standard');
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
+        $sink = $this->redirectEvents();
         $course = $this->getDataGenerator()->create_course();
+        foreach ($sink->get_events() as $event) {
+            $store->write($event);
+        }
+        $sink->clear();
 
         // New courses should be backed up.
         $this->assertTrue(testable_backup_cron_automated_helper::testable_is_course_modified($course->id, 0));
@@ -362,7 +367,7 @@ final class cronhelper_test extends \advanced_testcase {
             'context'  => \context_course::instance($course->id),
             'other'    => $otherarray
         ]);
-        $event->trigger();
+        $store->write($event);
 
         // If the only action since last backup was a backup then no backup.
         $this->assertFalse(testable_backup_cron_automated_helper::testable_is_course_modified($course->id, $timepriortobackup));
@@ -370,6 +375,10 @@ final class cronhelper_test extends \advanced_testcase {
         $course->groupmode = SEPARATEGROUPS;
         $course->groupmodeforce = true;
         update_course($course);
+        $sink->close();
+        foreach ($sink->get_events() as $event) {
+            $store->write($event);
+        }
 
         // Updated courses should be backed up.
         $this->assertTrue(testable_backup_cron_automated_helper::testable_is_course_modified($course->id, $timepriortobackup));

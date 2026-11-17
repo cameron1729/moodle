@@ -64,7 +64,6 @@ final class search_received_test extends \advanced_testcase {
         $user1 = self::getDataGenerator()->create_user();
         $user2 = self::getDataGenerator()->create_user();
 
-        $this->preventResetByRollback();
         $sink = $this->redirectMessages();
 
         $message = new \core\message\message();
@@ -120,7 +119,6 @@ final class search_received_test extends \advanced_testcase {
         $user1 = self::getDataGenerator()->create_user();
         $user2 = self::getDataGenerator()->create_user();
 
-        $this->preventResetByRollback();
         $sink = $this->redirectMessages();
 
         // Send first message.
@@ -187,7 +185,6 @@ final class search_received_test extends \advanced_testcase {
         $user1 = self::getDataGenerator()->create_user();
         $user2 = self::getDataGenerator()->create_user();
 
-        $this->preventResetByRollback();
         $sink = $this->redirectMessages();
 
         $message = new \core\message\message();
@@ -234,7 +231,6 @@ final class search_received_test extends \advanced_testcase {
         $user2 = self::getDataGenerator()->create_user();
         $user3 = self::getDataGenerator()->create_user();
 
-        $this->preventResetByRollback();
         $sink = $this->redirectMessages();
 
         $message = new \core\message\message();
@@ -303,7 +299,6 @@ final class search_received_test extends \advanced_testcase {
         $user1 = self::getDataGenerator()->create_user();
         $user2 = self::getDataGenerator()->create_user();
 
-        $this->preventResetByRollback();
         $sink = $this->redirectMessages();
 
         $message = new \core\message\message();

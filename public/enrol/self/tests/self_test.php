@@ -230,7 +230,6 @@ final class self_test extends \advanced_testcase {
     ): void {
         global $DB;
         $this->resetAfterTest();
-        $this->preventResetByRollback(); // Messaging does not like transactions...
 
         $selfplugin = enrol_get_plugin('self');
 
@@ -436,7 +435,6 @@ final class self_test extends \advanced_testcase {
     public function test_send_expiry_notifications(): void {
         global $DB, $CFG;
         $this->resetAfterTest();
-        $this->preventResetByRollback(); // Messaging does not like transactions...
 
         /** @var $selfplugin enrol_self_plugin */
         $selfplugin = enrol_get_plugin('self');
@@ -611,7 +609,6 @@ final class self_test extends \advanced_testcase {
     public function test_show_enrolme_link(): void {
         global $DB, $CFG;
         $this->resetAfterTest();
-        $this->preventResetByRollback(); // Messaging does not like transactions...
 
         /** @var $selfplugin enrol_self_plugin */
         $selfplugin = enrol_get_plugin('self');
