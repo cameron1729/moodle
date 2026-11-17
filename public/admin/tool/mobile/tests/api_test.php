@@ -199,7 +199,8 @@ final class api_test extends \core_external\tests\externallib_testcase {
     public function test_pre_processor_message_send_callback(): void {
         global $DB, $CFG;
 
-        $this->preventResetByRollback();
+        require_once($CFG->dirroot . '/admin/tool/mobile/lib.php');
+
         $this->resetAfterTest();
 
         // Enable mobile services and required configuration.
@@ -210,10 +211,6 @@ final class api_test extends \core_external\tests\externallib_testcase {
 
         $user1 = $this->getDataGenerator()->create_user(array('maildisplay' => 1));
         $user2 = $this->getDataGenerator()->create_user();
-        set_config('allowedemaildomains', 'example.com');
-
-        $DB->set_field_select('message_processors', 'enabled', 0, "name <> 'email'");
-        set_user_preference('message_provider_moodle_instantmessage_enabled', 'email', $user2);
 
         // Extra content for all types of messages.
         $message = new \core\message\message();
@@ -231,25 +228,18 @@ final class api_test extends \core_external\tests\externallib_testcase {
         $content = array('*' => array('header' => ' test ', 'footer' => ' test '));
         $message->set_additional_content('email', $content);
 
-        $sink = $this->redirectEmails();
-        $messageid = message_send($message);
-        $emails = $sink->get_messages();
-        $this->assertCount(1, $emails);
-        $email = reset($emails);
+        $email = $message->get_eventobject_for_processor('email');
+        tool_mobile_pre_processor_message_send('email', $email);
 
         // Check we got the promotion text.
-        $this->assertStringContainsString($mobileappdownloadpage, quoted_printable_decode($email->body));
-        $sink->clear();
+        $this->assertStringContainsString($mobileappdownloadpage, $email->fullmessagehtml);
 
         // Disable mobile so we don't get mobile promotions.
         $CFG->enablemobilewebservice = 0;
-        $messageid = message_send($message);
-        $emails = $sink->get_messages();
-        $this->assertCount(1, $emails);
-        $email = reset($emails);
+        $email = $message->get_eventobject_for_processor('email');
+        tool_mobile_pre_processor_message_send('email', $email);
         // Check we don't get the promotion text.
-        $this->assertStringNotContainsString($mobileappdownloadpage, quoted_printable_decode($email->body));
-        $sink->clear();
+        $this->assertStringNotContainsString($mobileappdownloadpage, $email->fullmessagehtml);
 
         // Enable mobile again and set current user mobile token so we don't get mobile promotions.
         $CFG->enablemobilewebservice = 1;
@@ -259,13 +249,9 @@ final class api_test extends \core_external\tests\externallib_testcase {
         $token = \core_external\util::generate_token_for_current_user($service);
 
         $message->userto = $user3;
-        $messageid = message_send($message);
-        $emails = $sink->get_messages();
-        $this->assertCount(1, $emails);
-        $email = reset($emails);
+        $email = $message->get_eventobject_for_processor('email');
+        tool_mobile_pre_processor_message_send('email', $email);
         // Check we don't get the promotion text.
-        $this->assertStringNotContainsString($mobileappdownloadpage, quoted_printable_decode($email->body));
-        $sink->clear();
-        $sink->close();
+        $this->assertStringNotContainsString($mobileappdownloadpage, $email->fullmessagehtml);
     }
 }

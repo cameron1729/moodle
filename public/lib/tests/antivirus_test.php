@@ -52,7 +52,6 @@ final class antivirus_test extends advanced_testcase {
      * @return void
      */
     protected function enable_logging() {
-        $this->preventResetByRollback();
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
         set_config('buffersize', 0, 'logstore_standard');
         set_config('logguests', 1, 'logstore_standard');
@@ -136,13 +135,18 @@ final class antivirus_test extends advanced_testcase {
 
     // Check API for ERROR status i.e. scanner issue within a certain timeframe/threshold.
     public function test_antivirus_check_error(): void {
-        global $USER, $DB;
         // Enable logs.
         $this->enable_logging();
-        // Set threshold / lookback.
-        // Run mock scanning.
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
+        $sink = $this->redirectEvents();
+
+        // Run mock scanning and write its events directly to the logstore.
         $this->assertFileExists($this->tempfile);
         $this->assertEmpty(\core\antivirus\manager::scan_file($this->tempfile, 'ERROR', true));
+        $sink->close();
+        foreach ($sink->get_events() as $event) {
+            $store->write($event);
+        }
         $this->assertEquals(\core\check\result::ERROR, $this->get_check_api_antivirus_status_result());
         // File expected to remain in place.
         $this->assertFileExists($this->tempfile);

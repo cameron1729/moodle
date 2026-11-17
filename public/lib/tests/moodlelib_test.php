@@ -2915,7 +2915,6 @@ EOF;
      */
     public function test_send_email_with_custom_header(): void {
         global $DB, $CFG;
-        $this->preventResetByRollback();
         $this->resetAfterTest();
 
         $touser = $this->getDataGenerator()->create_user();
