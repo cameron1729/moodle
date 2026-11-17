@@ -98,14 +98,11 @@ final class post_statement_test extends \core_external\tests\externallib_testcas
     private function post_statements_data(string $component, $data, array $expected) {
         global $USER;
 
-        $testhelper = new test_helper();
-        $testhelper->init_log();
+        $sink = $this->redirectEvents();
 
         // If no result is expected we will just incur in exception.
         if (empty($expected)) {
             $this->expectException(xapi_exception::class);
-        } else {
-            $this->preventResetByRollback(); // Logging waits till the transaction gets committed.
         }
 
         $json = json_encode($data);
@@ -113,6 +110,7 @@ final class post_statement_test extends \core_external\tests\externallib_testcas
         $external = $this->get_extenal_class();
         $result = $external::execute($component, $json);
         $result = external_api::clean_returnvalue($external::execute_returns(), $result);
+        $sink->close();
 
         // Check results.
         $this->assertCount(count($expected), $result);
@@ -120,15 +118,18 @@ final class post_statement_test extends \core_external\tests\externallib_testcas
             $this->assertEquals($expect, $result[$key]);
         }
 
-        // Check log entries.
-        $log = $testhelper->get_last_log_entry();
-        $this->assertNotEmpty($log);
+        // Check emitted events.
+        $events = array_filter(
+            $sink->get_events(),
+            static fn($event) => $event instanceof \core_xapi\event\xapi_test_statement_post,
+        );
+        $event = end($events);
+        $this->assertNotEmpty($event);
 
-        // Validate statement information on log.
-        $value = $log->get_name();
+        // Validate statement information on the event.
+        $value = $event->get_name();
         $this->assertEquals($value, 'xAPI test statement');
-        $value = $log->get_description();
-        // Due to logstore limitation, event must use a real component (core_xapi).
+        $value = $event->get_description();
         $this->assertEquals($value, "User '{$USER->id}' send a statement to component 'core_xapi'");
     }
 
