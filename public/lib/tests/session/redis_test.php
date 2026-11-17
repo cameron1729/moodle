@@ -36,6 +36,7 @@ use RedisException;
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\core\session\redis::class)]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
+#[\PHPUnit\Framework\Attributes\RequiresPhpExtension('redis')]
 final class redis_test extends \advanced_testcase {
     /** @var string $keyprefix This key prefix used when testing Redis */
     protected string $keyprefix = '';
@@ -51,26 +52,28 @@ final class redis_test extends \advanced_testcase {
     protected int $lockexpire = 70;
 
     #[\Override]
+    public static function setUpBeforeClass(): void {
+        parent::setUpBeforeClass();
+
+        if (!defined('TEST_SESSION_REDIS_HOST')) {
+            self::markTestSkipped('Session test server not set. define: TEST_SESSION_REDIS_HOST');
+        }
+        $version = phpversion('Redis');
+        if (!$version) {
+            self::markTestSkipped('Redis extension version missing');
+        } else if (version_compare($version, \core\session\redis::REDIS_MIN_EXTENSION_VERSION) <= 0) {
+            self::markTestSkipped('Redis extension version must be at least ' . \core\session\redis::REDIS_MIN_EXTENSION_VERSION .
+                ': now running "' . $version . '"');
+        }
+    }
+
+    #[\Override]
     public function setUp(): void {
         global $CFG;
         parent::setUp();
 
         // Store the error_log ini setting so it can be restored in tearDown().
         $this->olderrorlog = ini_get('error_log');
-
-        if (!extension_loaded('redis')) {
-            $this->markTestSkipped('Redis extension not loaded.');
-        }
-        if (!defined('TEST_SESSION_REDIS_HOST')) {
-            $this->markTestSkipped('Session test server not set. define: TEST_SESSION_REDIS_HOST');
-        }
-        $version = phpversion('Redis');
-        if (!$version) {
-            $this->markTestSkipped('Redis extension version missing');
-        } else if (version_compare($version, \core\session\redis::REDIS_MIN_EXTENSION_VERSION) <= 0) {
-            $this->markTestSkipped('Redis extension version must be at least ' . \core\session\redis::REDIS_MIN_EXTENSION_VERSION .
-                ': now running "' . $version . '"');
-        }
 
         $this->resetAfterTest();
 

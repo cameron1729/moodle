@@ -38,6 +38,7 @@ require_once(__DIR__.'/../lib.php');
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\cachestore_redis::class)]
+#[\PHPUnit\Framework\Attributes\RequiresPhpExtension('redis')]
 final class store_test extends \cachestore_tests {
     /**
      * @var cachestore_redis

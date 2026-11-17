@@ -38,7 +38,21 @@ use RedisClusterException;
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\core\session\redis::class)]
+#[\PHPUnit\Framework\Attributes\RequiresPhpExtension('redis')]
 final class session_redis_cluster_test extends \advanced_testcase {
+
+    #[\Override]
+    public static function setUpBeforeClass(): void {
+        parent::setUpBeforeClass();
+
+        if (!\cache_helper::is_cluster_available()) {
+            self::markTestSkipped('Could not test core_session with cluster, class RedisCluster is not available.');
+        } else if (!defined('TEST_SESSION_REDIS_HOSTCLUSTER')) {
+            self::markTestSkipped('Could not test session_redis_cluster_test with cluster, missing configuration. ' .
+                                  "Example: define('TEST_SESSION_REDIS_HOSTCLUSTER', " .
+                                  "'localhost:7000,localhost:7001,localhost:7002');");
+        }
+    }
 
     /**
      * Set up the test environment.
@@ -47,13 +61,6 @@ final class session_redis_cluster_test extends \advanced_testcase {
         global $CFG;
         parent::setUp();
 
-        if (!\cache_helper::is_cluster_available()) {
-            $this->markTestSkipped('Could not test core_session with cluster, class RedisCluster is not available.');
-        } else if (!defined('TEST_SESSION_REDIS_HOSTCLUSTER')) {
-            $this->markTestSkipped('Could not test session_redis_cluster_test with cluster, missing configuration. ' .
-                                  "Example: define('TEST_SESSION_REDIS_HOSTCLUSTER', " .
-                                  "'localhost:7000,localhost:7001,localhost:7002');");
-        }
         $this->resetAfterTest();
         $CFG->session_redis_host = TEST_SESSION_REDIS_HOSTCLUSTER;
         if (defined('TEST_SESSION_REDIS_ENCRYPTCLUSTER') && TEST_SESSION_REDIS_ENCRYPTCLUSTER) {
