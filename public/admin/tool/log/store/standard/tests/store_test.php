@@ -477,12 +477,10 @@ final class store_test extends \advanced_testcase {
     public function test_backup_restore(bool $jsonformat): void {
         global $DB;
         $this->resetAfterTest();
-        $this->preventResetByRollback();
 
         // Enable logging plugin.
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
         set_config('buffersize', 0, 'logstore_standard');
-        $manager = get_log_manager(true);
 
         // User must be enrolled in course.
         $generator = $this->getDataGenerator();
@@ -493,14 +491,15 @@ final class store_test extends \advanced_testcase {
 
         // Apply JSON format system setting.
         set_config('jsonformat', $jsonformat ? 1 : 0, 'logstore_standard');
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
-        // Create some log data in a course - one with other data, one without.
-        \logstore_standard\event\unittest_executed::create([
+        // Write the fixture logs directly so the test can use rollback.
+        $store->write(\logstore_standard\event\unittest_executed::create([
                 'context' => \context_course::instance($course->id),
-                'other' => ['sample' => 5, 'xx' => 10]])->trigger();
+                'other' => ['sample' => 5, 'xx' => 10]]));
         $this->waitForSecond();
-        \logstore_standard\event\unittest_executed::create([
-                'context' => \context_course::instance($course->id)])->trigger();
+        $store->write(\logstore_standard\event\unittest_executed::create([
+                'context' => \context_course::instance($course->id)]));
 
         $records = array_values($DB->get_records('logstore_standard_log',
                 ['courseid' => $course->id, 'target' => 'unittest'], 'timecreated'));

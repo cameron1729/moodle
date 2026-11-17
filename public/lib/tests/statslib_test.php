@@ -327,13 +327,11 @@ final class statslib_test extends \advanced_testcase {
         $this->assertEquals($day + DAYSECS, stats_get_start_from('daily'), 'Daily stats start time');
 
         // New log stores.
-        $this->preventResetByRollback();
-
         $this->assertFileExists("$CFG->dirroot/$CFG->admin/tool/log/store/standard/version.php");
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
         set_config('buffersize', 0, 'logstore_standard');
         set_config('logguests', 1, 'logstore_standard');
-        get_log_manager(true);
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
         $this->assertEquals(0, $DB->count_records('logstore_standard_log'));
 
@@ -344,22 +342,30 @@ final class statslib_test extends \advanced_testcase {
         $this->assertEquals($firstoldtime, stats_get_start_from('daily'));
 
         $time = time() - 5;
-        \core_tests\event\create_executed::create(array('context' => \context_system::instance()))->trigger();
+        $store->write(
+            \core_tests\event\create_executed::create(array('context' => \context_system::instance())),
+        );
         $DB->set_field('logstore_standard_log', 'timecreated', $time++, [
                 'eventname' => '\\core_tests\\event\\create_executed',
             ]);
 
-        \core_tests\event\read_executed::create(array('context' => \context_system::instance()))->trigger();
+        $store->write(
+            \core_tests\event\read_executed::create(array('context' => \context_system::instance())),
+        );
         $DB->set_field('logstore_standard_log', 'timecreated', $time++, [
                 'eventname' => '\\core_tests\\event\\read_executed',
             ]);
 
-        \core_tests\event\update_executed::create(array('context' => \context_system::instance()))->trigger();
+        $store->write(
+            \core_tests\event\update_executed::create(array('context' => \context_system::instance())),
+        );
         $DB->set_field('logstore_standard_log', 'timecreated', $time++, [
                 'eventname' => '\\core_tests\\event\\update_executed',
             ]);
 
-        \core_tests\event\delete_executed::create(array('context' => \context_system::instance()))->trigger();
+        $store->write(
+            \core_tests\event\delete_executed::create(array('context' => \context_system::instance())),
+        );
         $DB->set_field('logstore_standard_log', 'timecreated', $time++, [
                 'eventname' => '\\core_tests\\event\\delete_executed',
             ]);
@@ -576,7 +582,6 @@ final class statslib_test extends \advanced_testcase {
         stats_temp_table_drop();
 
         // New log stores.
-        $this->preventResetByRollback();
         stats_temp_table_create();
 
         $course = $this->getDataGenerator()->create_course();
@@ -589,29 +594,43 @@ final class statslib_test extends \advanced_testcase {
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
         set_config('buffersize', 0, 'logstore_standard');
         set_config('logguests', 1, 'logstore_standard');
-        get_log_manager(true);
+        $store = get_log_manager(true)->get_readers()['logstore_standard'];
 
         $DB->delete_records('logstore_standard_log');
 
-        \core_tests\event\create_executed::create(array('context' => $fcontext, 'courseid' => SITEID))->trigger();
-        \core_tests\event\read_executed::create(array('context' => $context, 'courseid' => $course->id))->trigger();
-        \core_tests\event\update_executed::create(array('context' => \context_system::instance()))->trigger();
-        \core_tests\event\delete_executed::create(array('context' => \context_system::instance()))->trigger();
+        $store->write(
+            \core_tests\event\create_executed::create(array('context' => $fcontext, 'courseid' => SITEID)),
+        );
+        $store->write(
+            \core_tests\event\read_executed::create(array('context' => $context, 'courseid' => $course->id)),
+        );
+        $store->write(
+            \core_tests\event\update_executed::create(array('context' => \context_system::instance())),
+        );
+        $store->write(
+            \core_tests\event\delete_executed::create(array('context' => \context_system::instance())),
+        );
 
-        \core\event\user_loggedin::create(
-            array(
-                'userid' => $USER->id,
-                'objectid' => $USER->id,
-                'other' => array('username' => $USER->username),
-            )
-        )->trigger();
+        $store->write(
+            \core\event\user_loggedin::create(
+                array(
+                    'userid' => $USER->id,
+                    'objectid' => $USER->id,
+                    'other' => array('username' => $USER->username),
+                )
+            ),
+        );
 
         $DB->set_field('logstore_standard_log', 'timecreated', 10);
 
         $this->assertEquals(5, $DB->count_records('logstore_standard_log'));
 
-        \core_tests\event\delete_executed::create(array('context' => \context_system::instance()))->trigger();
-        \core_tests\event\delete_executed::create(array('context' => \context_system::instance()))->trigger();
+        $store->write(
+            \core_tests\event\delete_executed::create(array('context' => \context_system::instance())),
+        );
+        $store->write(
+            \core_tests\event\delete_executed::create(array('context' => \context_system::instance())),
+        );
 
         // Fake the origin of events.
         $DB->set_field('logstore_standard_log', 'origin', 'web', array());
