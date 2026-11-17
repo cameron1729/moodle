@@ -31,6 +31,7 @@ use core_cache\definition;
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\cachestore_redis::class)]
+#[\PHPUnit\Framework\Attributes\RequiresPhpExtension('redis')]
 final class ttl_test extends \advanced_testcase {
     /** @var \cachestore_redis|null Cache store  */
     protected $store = null;

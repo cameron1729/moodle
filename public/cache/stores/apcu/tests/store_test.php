@@ -34,6 +34,7 @@ require_once($CFG->dirroot.'/cache/stores/apcu/lib.php');
  * @copyright  2014 Sam Hemelryk
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\RequiresPhpExtension('apcu')]
 final class store_test extends \cachestore_tests {
     /**
      * Returns the apcu class name

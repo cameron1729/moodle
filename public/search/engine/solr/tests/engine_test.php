@@ -46,6 +46,7 @@ require_once($CFG->dirroot . '/search/engine/solr/tests/fixtures/testable_engine
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\search_solr\check\connection::class)]
 #[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
+#[\PHPUnit\Framework\Attributes\RequiresPhpExtension('solr')]
 final class engine_test extends \advanced_testcase {
     /**
      * @var \core_search\manager
@@ -62,20 +63,25 @@ final class engine_test extends \advanced_testcase {
      */
     protected $engine = null;
 
+    #[\Override]
+    public static function setUpBeforeClass(): void {
+        parent::setUpBeforeClass();
+
+        if (!function_exists('solr_get_version')) {
+            self::markTestSkipped('Solr extension is not loaded.');
+        }
+
+        if (!defined('TEST_SEARCH_SOLR_HOSTNAME') || !defined('TEST_SEARCH_SOLR_INDEXNAME') ||
+                !defined('TEST_SEARCH_SOLR_PORT')) {
+            self::markTestSkipped('Solr extension test server not set.');
+        }
+    }
+
     public function setUp(): void {
         parent::setUp();
         $this->resetAfterTest();
         set_config('enableglobalsearch', true);
         set_config('searchengine', 'solr');
-
-        if (!function_exists('solr_get_version')) {
-            $this->markTestSkipped('Solr extension is not loaded.');
-        }
-
-        if (!defined('TEST_SEARCH_SOLR_HOSTNAME') || !defined('TEST_SEARCH_SOLR_INDEXNAME') ||
-                !defined('TEST_SEARCH_SOLR_PORT')) {
-            $this->markTestSkipped('Solr extension test server not set.');
-        }
 
         set_config('server_hostname', TEST_SEARCH_SOLR_HOSTNAME, 'search_solr');
         set_config('server_port', TEST_SEARCH_SOLR_PORT, 'search_solr');
