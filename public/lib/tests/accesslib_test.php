@@ -4032,15 +4032,26 @@ final class accesslib_test extends advanced_testcase {
 
         // Test context cache size restrictions.
 
-        $testusers= array();
-        for ($i=0; $i<CONTEXT_CACHE_MAX_SIZE + 100; $i++) {
-            $user = $generator->create_user();
-            $testusers[$i] = $user->id;
-        }
-        context_helper::create_instances(null, true);
+        $firstid = 1 + max(
+            $DB->get_field_sql('SELECT MAX(id) FROM {context}'),
+            $DB->get_field_sql('SELECT MAX(id) FROM {user}'),
+        );
         context_helper::reset_caches();
-        for ($i=0; $i<CONTEXT_CACHE_MAX_SIZE + 100; $i++) {
-            context_user::instance($testusers[$i]);
+        for ($i = 0; $i < CONTEXT_CACHE_MAX_SIZE + 100; $i++) {
+            if ($i === 102) {
+                // Use a real context so the lookup after eviction can reload it.
+                context_user::instance($adminid);
+            } else {
+                $id = $firstid + $i;
+                context_helper::preload_from_record((object) [
+                    'ctxid' => $id,
+                    'ctxinstance' => $id,
+                    'ctxlevel' => CONTEXT_USER,
+                    'ctxpath' => '/' . SYSCONTEXTID . '/' . $id,
+                    'ctxdepth' => 2,
+                    'ctxlocked' => 0,
+                ]);
+            }
             if ($i == CONTEXT_CACHE_MAX_SIZE - 1) {
                 $this->assertEquals(CONTEXT_CACHE_MAX_SIZE, context_inspection::check_context_cache_size());
             } else if ($i == CONTEXT_CACHE_MAX_SIZE) {
@@ -4052,12 +4063,12 @@ final class accesslib_test extends advanced_testcase {
         // We keep the first 100 cached.
         $prevsize = context_inspection::check_context_cache_size();
         for ($i=0; $i<100; $i++) {
-            context_user::instance($testusers[$i]);
+            context_user::instance($firstid + $i);
             $this->assertEquals($prevsize, context_inspection::check_context_cache_size());
         }
-        context_user::instance($testusers[102]);
+        context_user::instance($adminid);
         $this->assertEquals($prevsize + 1, context_inspection::check_context_cache_size());
-        unset($testusers);
+        context_helper::reset_caches();
     }
 
     /**
