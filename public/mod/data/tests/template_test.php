@@ -43,26 +43,26 @@ final class template_test extends \advanced_testcase {
      *
      * @covers ::parse_entries
      * @dataProvider parse_entries_provider
-     * @param string $templatecontent the template string
-     * @param string $expected expected output
+     * @param array $templates Template strings and their expected output
      * @param string $rolename the user rolename
      * @param bool $enableexport is portfolio export is enabled
      * @param bool $approved if the entry is approved
      * @param bool $enablecomments is comments are enabled
      * @param bool $enableratings if ratings are enabled
-     * @param array $options extra parser options
      * @param bool $otherauthor if the entry is from another user
+     * @param bool $withfields Whether the entry needs text fields
+     * @param bool $withtags Whether the entry needs tags
      */
     public function test_parse_entries(
-        string $templatecontent,
-        string $expected,
+        array $templates,
         string $rolename = 'editingteacher',
         bool $enableexport = false,
         bool $approved = true,
         bool $enablecomments = false,
         bool $enableratings = false,
-        array $options = [],
-        bool $otherauthor = false
+        bool $otherauthor = false,
+        bool $withfields = false,
+        bool $withtags = false,
     ): void {
         global $DB, $PAGE;
         // Comments, tags, approval, user role.
@@ -99,7 +99,7 @@ final class template_test extends \advanced_testcase {
         $generator = $this->getDataGenerator()->get_plugin_generator('mod_data');
         $contents = [];
         $replace = [];
-        if ($enableexport || str_contains($templatecontent, '[[') || str_contains($templatecontent, '##otherfields##')) {
+        if ($withfields) {
             $field = $generator->create_field((object)['name' => 'myfield', 'type' => 'text'], $activity);
             $otherfield = $generator->create_field((object)['name' => 'otherfield', 'type' => 'text'], $activity);
             $contents = [
@@ -119,15 +119,13 @@ final class template_test extends \advanced_testcase {
             $activity,
             $contents,
             0,
-            str_contains($templatecontent, '##tags##') ? ['Cats', 'Dogs'] : [],
+            $withtags ? ['Cats', 'Dogs'] : [],
             ['approved' => $approved]
         );
 
         if ($enableexport) {
             $this->enable_portfolio($user);
         }
-
-        $manager = manager::create_from_instance($activity);
 
         $entry = (object)[
             'id' => $entryid,
@@ -164,13 +162,16 @@ final class template_test extends \advanced_testcase {
             '{authorid}' => $author->id
         ];
 
-        $parser = new template($manager, $templatecontent, $options);
-        $result = $parser->parse_entries($entries);
+        foreach ($templates as $name => [$templatecontent, $expected, $options]) {
+            $manager = manager::create_from_instance($activity);
+            $parser = new template($manager, $templatecontent, $options);
+            $result = $parser->parse_entries($entries);
 
-        // We don't want line breaks for the validations.
-        $result = str_replace("\n", '', $result);
-        $regexp = str_replace(array_keys($replace), array_values($replace), $expected);
-        $this->assertMatchesRegularExpression($regexp, $result);
+            // We don't want line breaks for the validations.
+            $result = str_replace("\n", '', $result);
+            $regexp = str_replace(array_keys($replace), array_values($replace), $expected);
+            $this->assertMatchesRegularExpression($regexp, $result, $name);
+        }
     }
 
     /**
@@ -179,7 +180,7 @@ final class template_test extends \advanced_testcase {
      * @return array of scenarios
      */
     public static function parse_entries_provider(): array {
-        return [
+        $cases = [
             // Teacher scenarios.
             'Teacher id tag' => [
                 'templatecontent' => 'Some ##id## tag',
@@ -780,6 +781,14 @@ final class template_test extends \advanced_testcase {
                 'rolename' => 'student',
             ],
         ];
+        foreach ($cases as $name => $case) {
+            $content = $case['templatecontent'];
+            $cases[$name]['withfields'] = !empty($case['enableexport']) || str_contains($content, '[[')
+                || str_contains($content, '##otherfields##');
+            $cases[$name]['withtags'] = str_contains($content, '##tags##');
+        }
+
+        return self::group_templates($cases);
     }
 
     /**
@@ -849,13 +858,11 @@ final class template_test extends \advanced_testcase {
      *
      * @covers ::parse_add_entry
      * @dataProvider parse_add_entry_provider
-     * @param string $templatecontent the template string
-     * @param string $expected expected output
+     * @param array $templates Template strings and their expected output
      * @param bool $newentry if it is a new entry or editing and existing one
      */
     public function test_parse_add_entry(
-        string $templatecontent,
-        string $expected,
+        array $templates,
         bool $newentry = false
     ): void {
         global $DB, $PAGE;
@@ -901,8 +908,6 @@ final class template_test extends \advanced_testcase {
             ];
         }
 
-        $manager = manager::create_from_instance($activity);
-
         // Some cooked variables for the regular expression.
         $replace = [
             '{fieldid}' => $field->field->id,
@@ -919,13 +924,16 @@ final class template_test extends \advanced_testcase {
             ],
         ];
 
-        $parser = new template($manager, $templatecontent);
-        $result = $parser->parse_add_entry($processdata, $entryid, $entry);
+        foreach ($templates as $name => [$templatecontent, $expected]) {
+            $manager = manager::create_from_instance($activity);
+            $parser = new template($manager, $templatecontent);
+            $result = $parser->parse_add_entry($processdata, $entryid, $entry);
 
-        // We don't want line breaks for the validations.
-        $result = str_replace("\n", '', $result);
-        $regexp = str_replace(array_keys($replace), array_values($replace), $expected);
-        $this->assertMatchesRegularExpression($regexp, $result);
+            // We don't want line breaks for the validations.
+            $result = str_replace("\n", '', $result);
+            $regexp = str_replace(array_keys($replace), array_values($replace), $expected);
+            $this->assertMatchesRegularExpression($regexp, $result, $name);
+        }
     }
 
     /**
@@ -934,7 +942,7 @@ final class template_test extends \advanced_testcase {
      * @return array of scenarios
      */
     public static function parse_add_entry_provider(): array {
-        return [
+        $cases = [
             // Editing an entry.
             'Teacher editing entry tags tag' => [
                 'templatecontent' => 'Some ##tags## tag',
@@ -1000,5 +1008,24 @@ final class template_test extends \advanced_testcase {
                 'newentry' => false,
             ],
         ];
+        return self::group_templates($cases);
+    }
+
+    /**
+     * Templates with the same fixture can be parsed independently against the same entry.
+     *
+     * @param array $cases Named templates and their fixture settings
+     * @return array Grouped PHPUnit datasets
+     */
+    private static function group_templates(array $cases): array {
+        $groups = [];
+        foreach ($cases as $name => $case) {
+            $template = [$case['templatecontent'], $case['expected'], $case['options'] ?? []];
+            unset($case['templatecontent'], $case['expected'], $case['options']);
+            $key = serialize($case);
+            $groups[$key] ??= $case;
+            $groups[$key]['templates'][$name] = $template;
+        }
+        return array_values($groups);
     }
 }
