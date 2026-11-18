@@ -30,6 +30,7 @@ final class externallib_test extends \core_external\tests\externallib_testcase {
      * Test the get_recent_items function.
      */
     public function test_get_recent_items(): void {
+        global $DB;
 
         $this->resetAfterTest();
         $generator = $this->getDataGenerator();
@@ -66,7 +67,6 @@ final class externallib_test extends \core_external\tests\externallib_testcase {
             $event = \mod_forum\event\course_module_viewed::create(array('context' => \context_module::instance($module->cmid),
                     'objectid' => $module->id));
             $event->trigger();
-            $this->waitForSecond();
         }
 
         // Test that only access to forums are returned.
@@ -78,7 +78,6 @@ final class externallib_test extends \core_external\tests\externallib_testcase {
             $event = \mod_assign\event\course_module_viewed::create(['context' => \context_module::instance($module->cmid),
                     'objectid' => $module->id]);
             $event->trigger();
-            $this->waitForSecond();
         }
 
         // Student access all h5p.
@@ -87,7 +86,13 @@ final class externallib_test extends \core_external\tests\externallib_testcase {
                 ['context' => \context_module::instance($module->cmid), 'objectid' => $module->id]
             );
             $event->trigger();
-            $this->waitForSecond();
+        }
+
+        // Give each access a distinct timestamp to test the ordering.
+        $timeaccess = time() - 10;
+        $items = $DB->get_records('block_recentlyaccesseditems', ['userid' => $student->id], 'id ASC');
+        foreach ($items as $item) {
+            $DB->set_field('block_recentlyaccesseditems', 'timeaccess', $timeaccess++, ['id' => $item->id]);
         }
 
         // Test that results are sorted by timeaccess DESC (default).

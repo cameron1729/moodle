@@ -91,6 +91,7 @@ final class running_test extends \advanced_testcase {
     public function test_scheduled_task_running(): void {
         global $DB;
         $this->resetAfterTest();
+        $clock = $this->mock_clock_with_frozen();
 
         // Check no tasks are marked running.
         $running = manager::get_running_tasks();
@@ -103,16 +104,16 @@ final class running_test extends \advanced_testcase {
                 ['classname' => '\core\task\session_cleanup_task']);
         $DB->set_field('task_scheduled', 'nextruntime', 1,
                 ['classname' => '\core\task\file_trash_cleanup_task']);
-        $DB->set_field('task_scheduled', 'lastruntime', time() - 1000,
+        $DB->set_field('task_scheduled', 'lastruntime', $clock->time() - 1000,
                 ['classname' => '\core\task\session_cleanup_task']);
-        $DB->set_field('task_scheduled', 'lastruntime', time() - 500,
+        $DB->set_field('task_scheduled', 'lastruntime', $clock->time() - 500,
                 ['classname' => '\core\task\file_trash_cleanup_task']);
 
         // Get the first task and start it off.
-        $next1 = manager::get_next_scheduled_task(time());
-        $before = time();
+        $next1 = manager::get_next_scheduled_task($clock->time());
+        $before = $clock->time();
         manager::scheduled_task_starting($next1);
-        $after = time();
+        $after = $clock->time();
         $running = manager::get_running_tasks();
         $this->assertCount(1, $running);
         foreach ($running as $item) {
@@ -123,12 +124,12 @@ final class running_test extends \advanced_testcase {
 
         // Mark the second task running and check results. We have to change the times so the other
         // one comes up first, otherwise it repeats the same one.
-        $DB->set_field('task_scheduled', 'lastruntime', time() - 1500,
+        $DB->set_field('task_scheduled', 'lastruntime', $clock->time() - 1500,
                 ['classname' => '\core\task\file_trash_cleanup_task']);
 
-        // Make sure that there is a time gap between task to sort them as expected.
-        sleep(1);
-        $next2 = manager::get_next_scheduled_task(time());
+        // Give the tasks distinct start times for sorting.
+        $clock->bump();
+        $next2 = manager::get_next_scheduled_task($clock->time());
         manager::scheduled_task_starting($next2);
 
         // Check default sorting by timestarted.

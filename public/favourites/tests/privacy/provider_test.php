@@ -254,6 +254,8 @@ final class provider_test extends provider_testcase {
      * Test fetching the favourites data for a specified user in a specified component, item type and item ID.
      */
     public function test_get_favourites_info_for_user(): void {
+        global $DB;
+
         list($user1, $user2, $user1context, $user2context, $course1context, $course2context) = $this->set_up_courses_and_users();
 
         // Favourite 2 courses for user1 and 1 course for user2.
@@ -261,12 +263,17 @@ final class provider_test extends provider_testcase {
         $ufservice2 = \core_favourites\service_factory::get_service_for_user_context($user2context);
         $coursefavourite1 = $ufservice1->create_favourite('core_course', 'courses',
                 $course1context->instanceid, $course1context);
-        $this->waitForSecond();
         $coursefavourite2 = $ufservice1->create_favourite('core_course', 'courses',
                 $course2context->instanceid, $course2context);
-        $this->waitForSecond();
         $coursefavourite3 = $ufservice2->create_favourite('core_course', 'courses',
                 $course2context->instanceid, $course2context);
+        // Use distinct timestamps so the exported dates identify the correct favourite.
+        $timecreated = time() - 3;
+        foreach ([$coursefavourite1, $coursefavourite2, $coursefavourite3] as $favourite) {
+            $favourite->timecreated = $timecreated;
+            $favourite->timemodified = $timecreated++;
+            $DB->update_record('favourite', $favourite);
+        }
         $this->assertCount(2, $ufservice1->find_favourites_by_type('core_course', 'courses'));
         $this->assertCount(1, $ufservice2->find_favourites_by_type('core_course', 'courses'));
 

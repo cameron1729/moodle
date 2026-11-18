@@ -46,6 +46,8 @@ final class notes_test extends core_reportbuilder_testcase {
      * Test default datasource
      */
     public function test_datasource_default(): void {
+        global $DB;
+
         $this->resetAfterTest();
 
         /** @var core_notes_generator $notesgenerator */
@@ -62,7 +64,9 @@ final class notes_test extends core_reportbuilder_testcase {
         $personalnote = $notesgenerator->create_instance(['courseid' => SITEID, 'userid' => $usertwo->id, 'content' => 'Personal',
             'publishstate' => NOTES_STATE_DRAFT]);
 
-        $this->waitForSecond(); // For consistent ordering we need distinct time for second user notes.
+        // Give the second user's notes distinct timestamps for consistent ordering.
+        $personalnote->created -= 1;
+        $DB->set_field('post', 'created', $personalnote->created, ['id' => $personalnote->id]);
         $sitenote = $notesgenerator->create_instance(['courseid' => SITEID, 'userid' => $usertwo->id, 'content' => 'Site',
             'publishstate' => NOTES_STATE_SITE]);
 
