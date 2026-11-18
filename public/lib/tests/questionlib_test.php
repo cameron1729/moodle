@@ -959,7 +959,7 @@ final class questionlib_test extends \advanced_testcase {
     }
 
     /**
-     * Tests for the deprecated question_has_capability_on function when using question definition.
+     * Test the supported forms of a question argument with the same ownership and capabilities.
      *
      * @param   array   $capabilities The capability assignments to set.
      * @param   string  $capability The capability to test
@@ -967,15 +967,12 @@ final class questionlib_test extends \advanced_testcase {
      * @param   bool    $expect The expected result.
      */
     #[DataProvider('question_capability_on_question_provider')]
-    public function test_question_has_capability_on_using_question_definition($capabilities, $capability, $isowner, $expect): void {
-        $this->resetAfterTest();
-
+    public function test_question_has_capability_on_using_question($capabilities, $capability, $isowner, $expect): void {
         // Create the test data.
         $generator = $this->getDataGenerator();
         /** @var \core_question_generator $questiongenerator */
         $questiongenerator = $generator->get_plugin_generator('core_question');
         $user = $generator->create_user();
-        $otheruser = $generator->create_user();
         $roleid = $generator->create_role();
         $context = $this->create_course_and_question_bank();
         $questioncat = $questiongenerator->create_question_category([
@@ -994,106 +991,17 @@ final class questionlib_test extends \advanced_testcase {
         $qtype = 'truefalse';
         $overrides = [
             'category' => $questioncat->id,
-            'createdby' => ($isowner) ? $user->id : $otheruser->id,
+            'createdby' => $isowner ? $user->id : get_admin()->id,
         ];
 
         $question = $questiongenerator->create_question($qtype, null, $overrides);
 
         $this->setUser($user);
-        $result = question_has_capability_on($question, $capability);
-        $this->assertEquals($expect, $result);
-    }
-
-    /**
-     * Tests for the deprecated question_has_capability_on function when using a real question id.
-     *
-     * @param   array   $capabilities The capability assignments to set.
-     * @param   string  $capability The capability to test
-     * @param   bool    $isowner Whether the user to create the question should be the owner or not.
-     * @param   bool    $expect The expected result.
-     */
-    #[DataProvider('question_capability_on_question_provider')]
-    public function test_question_has_capability_on_using_question_id($capabilities, $capability, $isowner, $expect): void {
-        $this->resetAfterTest();
-
-        // Create the test data.
-        $generator = $this->getDataGenerator();
-        /** @var \core_question_generator $questiongenerator */
-        $questiongenerator = $generator->get_plugin_generator('core_question');
-        $user = $generator->create_user();
-        $otheruser = $generator->create_user();
-        $roleid = $generator->create_role();
-        $context = $this->create_course_and_question_bank();
-        $questioncat = $questiongenerator->create_question_category([
-            'contextid' => $context->id,
-        ]);
-
-        // Assign the user to the role.
-        role_assign($roleid, $user->id, $context->id);
-
-        // Assign the capabilities to the role.
-        foreach ($capabilities as $capname => $capvalue) {
-            assign_capability($capname, $capvalue, $roleid, $context->id);
-        }
-
-        // Create the question.
-        $qtype = 'truefalse';
-        $overrides = [
-            'category' => $questioncat->id,
-            'createdby' => ($isowner) ? $user->id : $otheruser->id,
-        ];
-
-        $question = $questiongenerator->create_question($qtype, null, $overrides);
-
-        $this->setUser($user);
-        $result = question_has_capability_on($question->id, $capability);
-        $this->assertEquals($expect, $result);
-    }
-
-    /**
-     * Tests for the deprecated question_has_capability_on function when using a string as question id.
-     *
-     * @param   array   $capabilities The capability assignments to set.
-     * @param   string  $capability The capability to test
-     * @param   bool    $isowner Whether the user to create the question should be the owner or not.
-     * @param   bool    $expect The expected result.
-     */
-    #[DataProvider('question_capability_on_question_provider')]
-    public function test_question_has_capability_on_using_question_string_id($capabilities, $capability, $isowner, $expect): void {
-        $this->resetAfterTest();
-
-        // Create the test data.
-        $generator = $this->getDataGenerator();
-        /** @var \core_question_generator $questiongenerator */
-        $questiongenerator = $generator->get_plugin_generator('core_question');
-        $user = $generator->create_user();
-        $otheruser = $generator->create_user();
-        $roleid = $generator->create_role();
-        $context = $this->create_course_and_question_bank();
-        $questioncat = $questiongenerator->create_question_category([
-            'contextid' => $context->id,
-        ]);
-
-        // Assign the user to the role.
-        role_assign($roleid, $user->id, $context->id);
-
-        // Assign the capabilities to the role.
-        foreach ($capabilities as $capname => $capvalue) {
-            assign_capability($capname, $capvalue, $roleid, $context->id);
-        }
-
-        // Create the question.
-        $qtype = 'truefalse';
-        $overrides = [
-            'category' => $questioncat->id,
-            'createdby' => ($isowner) ? $user->id : $otheruser->id,
-        ];
-
-        $question = $questiongenerator->create_question($qtype, null, $overrides);
-
-        $this->setUser($user);
-        $result = question_has_capability_on((string) $question->id, $capability);
-        $this->assertEquals($expect, $result);
+        $this->assertEquals($expect, question_has_capability_on($question, $capability), 'Generated question');
+        $this->assertEquals($expect, question_has_capability_on($question->id, $capability), 'Question ID');
+        $this->assertEquals($expect, question_has_capability_on((string) $question->id, $capability), 'String question ID');
+        $questiondata = question_bank::load_question_data($question->id);
+        $this->assertEquals($expect, question_has_capability_on($questiondata, $capability), 'Loaded question');
     }
 
     /**
@@ -1150,50 +1058,6 @@ final class questionlib_test extends \advanced_testcase {
         // Test that the capability is correct after the question has been moved.
         $this->setUser($user);
         $result = question_has_capability_on($question->id, $capability);
-        $this->assertEquals($expect, $result);
-    }
-
-    /**
-     * Tests for the question_has_capability_on function when using a real question.
-     *
-     * @param   array   $capabilities The capability assignments to set.
-     * @param   string  $capability The capability to test
-     * @param   bool    $isowner Whether the user to create the question should be the owner or not.
-     * @param   bool    $expect The expected result.
-     */
-    #[DataProvider('question_capability_on_question_provider')]
-    public function test_question_has_capability_on_using_question($capabilities, $capability, $isowner, $expect): void {
-        $this->resetAfterTest();
-
-        // Create the test data.
-        $generator = $this->getDataGenerator();
-        /** @var \core_question_generator $questiongenerator */
-        $questiongenerator = $generator->get_plugin_generator('core_question');
-        $user = $generator->create_user();
-        $otheruser = $generator->create_user();
-        $roleid = $generator->create_role();
-        $context = $this->create_course_and_question_bank();
-        $questioncat = $questiongenerator->create_question_category([
-            'contextid' => $context->id,
-        ]);
-
-        // Assign the user to the role.
-        role_assign($roleid, $user->id, $context->id);
-
-        // Assign the capabilities to the role.
-        foreach ($capabilities as $capname => $capvalue) {
-            assign_capability($capname, $capvalue, $roleid, $context->id);
-        }
-
-        // Create the question.
-        $question = $questiongenerator->create_question('truefalse', null, [
-            'category' => $questioncat->id,
-            'createdby' => ($isowner) ? $user->id : $otheruser->id,
-        ]);
-        $question = question_bank::load_question_data($question->id);
-
-        $this->setUser($user);
-        $result = question_has_capability_on($question, $capability);
         $this->assertEquals($expect, $result);
     }
 
