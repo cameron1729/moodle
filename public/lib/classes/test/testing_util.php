@@ -596,51 +596,57 @@ abstract class testing_util {
             $updatedtables = self::$tableupdated;
         }
 
-        foreach ($data as $table => $records) {
-            // If table is not modified then no need to do anything.
-            // $updatedtables tables is set after the first run, so check before checking for specific table update.
-            if (!empty($updatedtables) && !isset($updatedtables[$table])) {
-                continue;
-            }
-
-            if (empty($records)) {
-                if (!isset($empties[$table])) {
-                    // Table has been modified and is not empty.
-                    $DB->delete_records($table, []);
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            foreach ($data as $table => $records) {
+                // If table is not modified then no need to do anything.
+                // $updatedtables tables is set after the first run, so check before checking for specific table update.
+                if (!empty($updatedtables) && !isset($updatedtables[$table])) {
+                    continue;
                 }
-                continue;
-            }
 
-            if (isset($structure[$table]['id']) && $structure[$table]['id']->auto_increment) {
-                $currentrecords = $DB->get_records($table, [], 'id ASC');
-                $changed = false;
-                foreach ($records as $id => $record) {
-                    if (!isset($currentrecords[$id])) {
-                        $changed = true;
-                        break;
+                if (empty($records)) {
+                    if (!isset($empties[$table])) {
+                        // Table has been modified and is not empty.
+                        $DB->delete_records($table, []);
                     }
-                    if ((array)$record != (array)$currentrecords[$id]) {
-                        $changed = true;
-                        break;
-                    }
-                    unset($currentrecords[$id]);
+                    continue;
                 }
-                if (!$changed) {
-                    if ($currentrecords) {
-                        $lastrecord = end($records);
-                        $DB->delete_records_select($table, "id > ?", [$lastrecord->id]);
-                        continue;
-                    } else {
-                        continue;
-                    }
-                }
-            }
 
-            $DB->delete_records($table, []);
-            foreach ($records as $record) {
-                $DB->import_record($table, $record, false, true);
+                if (isset($structure[$table]['id']) && $structure[$table]['id']->auto_increment) {
+                    $currentrecords = $DB->get_records($table, [], 'id ASC');
+                    $changed = false;
+                    foreach ($records as $id => $record) {
+                        if (!isset($currentrecords[$id])) {
+                            $changed = true;
+                            break;
+                        }
+                        if ((array)$record != (array)$currentrecords[$id]) {
+                            $changed = true;
+                            break;
+                        }
+                        unset($currentrecords[$id]);
+                    }
+                    if (!$changed) {
+                        if ($currentrecords) {
+                            $lastrecord = end($records);
+                            $DB->delete_records_select($table, "id > ?", [$lastrecord->id]);
+                            continue;
+                        } else {
+                            continue;
+                        }
+                    }
+                }
+
+                $DB->delete_records($table, []);
+                foreach ($records as $record) {
+                    $DB->import_record($table, $record, false, true);
+                }
             }
+        } catch (\Throwable $e) {
+            $transaction->rollback($e);
         }
+        $transaction->allow_commit();
 
         // Reset all next record ids - aka sequences.
         self::reset_all_database_sequences($empties);
