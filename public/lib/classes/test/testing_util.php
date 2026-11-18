@@ -453,8 +453,9 @@ abstract class testing_util {
      * Reset all database sequences to initial values.
      *
      * @param array $empties tables that are known to be unmodified and empty
+     * @param bool $transactional whether sequence resets must participate in the current transaction
      */
-    public static function reset_all_database_sequences(?array $empties = null) {
+    public static function reset_all_database_sequences(?array $empties = null, bool $transactional = true) {
         global $DB;
 
         if (!$data = self::get_tabledata()) {
@@ -482,6 +483,7 @@ abstract class testing_util {
         $dbfamily = $DB->get_dbfamily();
         if ($dbfamily === 'postgres') {
             $queries = [];
+            $params = [];
             $prefix = $DB->get_prefix();
             foreach ($data as $table => $records) {
                 // If table is not modified then no need to do anything.
@@ -490,11 +492,22 @@ abstract class testing_util {
                 }
                 if (isset($structure[$table]['id']) && $structure[$table]['id']->auto_increment) {
                     $nextid = self::get_next_sequence_starting_value($records, $table);
-                    $queries[] = "ALTER SEQUENCE {$prefix}{$table}_id_seq RESTART WITH $nextid";
+                    if ($transactional) {
+                        $queries[] = "ALTER SEQUENCE {$prefix}{$table}_id_seq RESTART WITH $nextid";
+                    } else {
+                        $queries[] = 'setval(CAST(? AS regclass), ?, false)';
+                        $params[] = "{$prefix}{$table}_id_seq";
+                        $params[] = $nextid;
+                    }
                 }
             }
             if ($queries) {
-                $DB->change_database_structure(implode(';', $queries));
+                if ($transactional) {
+                    $DB->change_database_structure(implode(';', $queries));
+                } else {
+                    // Only use after rollback: setval is not rolled back with its surrounding transaction.
+                    $DB->execute('SELECT ' . implode(', ', $queries), $params);
+                }
             }
         } else if ($dbfamily === 'mysql') {
             $queries = [];
