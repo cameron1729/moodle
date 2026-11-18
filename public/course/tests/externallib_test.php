@@ -3868,14 +3868,12 @@ final class externallib_test extends \core_external\tests\externallib_testcase {
         $this->resetAfterTest();
         $generator = $this->getDataGenerator();
 
-        $courses = array_map(function($coursedata) use ($generator) {
-            return $generator->create_course($coursedata);
-        }, $coursedata);
-
         $student = $generator->create_user();
-
-        foreach ($courses as $course) {
-            $generator->enrol_user($student->id, $course->id, 'student');
+        if ($expectedexception === null) {
+            foreach ($coursedata as $record) {
+                $course = $generator->create_course($record + ['numsections' => 0]);
+                $generator->enrol_user($student->id, $course->id, 'student');
+            }
         }
 
         $this->setUser($student);
