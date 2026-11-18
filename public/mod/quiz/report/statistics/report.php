@@ -25,6 +25,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+use core\lock\lock_factory;
 use core_question\statistics\responses\analyser;
 use mod_quiz\local\reports\report_base;
 use core_question\statistics\questions\all_calculated_for_qubaid_condition;
@@ -54,6 +55,14 @@ class quiz_statistics_report extends report_base {
 
     /** @var \core\progress\base|null $progress Handles progress reporting or not. */
     protected $progress = null;
+
+    /**
+     * Create the statistics report.
+     *
+     * @param lock_factory|null $lockfactory Lock factory for statistics calculations.
+     */
+    public function __construct(private readonly ?lock_factory $lockfactory = null) {
+    }
 
     /**
      * Display the report.
@@ -654,7 +663,7 @@ class quiz_statistics_report extends report_base {
         // Get a lock on this set of qubaids before performing calculations. This prevents the same calculation running
         // concurrently and causing database deadlocks. We use a long timeout here as a big quiz with lots of attempts may
         // take a long time to process.
-        $lockfactory = \core\lock\lock_config::get_lock_factory('quiz_statistics_get_stats');
+        $lockfactory = $this->lockfactory ?? \core\lock\lock_config::get_lock_factory('quiz_statistics_get_stats');
         $lock = $lockfactory->get_lock($qubaids->get_hash_code(), 0);
         if (!$lock) {
             if (!$calculateifrequired) {
