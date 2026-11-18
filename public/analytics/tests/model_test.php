@@ -288,6 +288,8 @@ final class model_test extends \advanced_testcase {
      */
     public function test_model_timelimit(): void {
         global $DB;
+
+        $clock = $this->mock_clock_with_frozen();
         set_config('modeltimelimit', 2, 'analytics');
 
         $courses = array();
@@ -301,16 +303,15 @@ final class model_test extends \advanced_testcase {
         $analyser = new \core\analytics\analyser\courses(1, $target, [], [], []);
 
         $result = new \core_analytics\local\analysis\result_array(1, false, []);
-        $analysis = new \test_analysis($analyser, false, $result);
+        $analysis = new \test_analysis($analyser, false, $result, $clock);
 
-        // Each analysable element takes 0.5 secs minimum (test_analysis), so the max (and likely) number of analysable
-        // elements that will be processed is 2.
+        // Each analysable advances the clock by one second, so each limited run processes two.
         $analysis->run();
         $params = array('modelid' => 1, 'action' => 'prediction');
-        $this->assertLessThanOrEqual(2, $DB->count_records('analytics_used_analysables', $params));
+        $this->assertEquals(2, $DB->count_records('analytics_used_analysables', $params));
 
         $analysis->run();
-        $this->assertLessThanOrEqual(4, $DB->count_records('analytics_used_analysables', $params));
+        $this->assertEquals(4, $DB->count_records('analytics_used_analysables', $params));
 
         // Check that analysable elements have been processed following the analyser order
         // (course->sortorder here). We can not check this nicely after next get_unlabelled_data round
@@ -338,7 +339,7 @@ final class model_test extends \advanced_testcase {
 
         // Training and prediction data do not get mixed.
         $result = new \core_analytics\local\analysis\result_array(1, false, []);
-        $analysis = new \test_analysis($analyser, false, $result);
+        $analysis = new \test_analysis($analyser, false, $result, $clock);
         $analysis->run();
         $params = array('modelid' => 1, 'action' => 'training');
         $this->assertLessThanOrEqual(2, $DB->count_records('analytics_used_analysables', $params));
