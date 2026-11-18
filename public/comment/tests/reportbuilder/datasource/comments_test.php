@@ -38,6 +38,8 @@ final class comments_test extends core_reportbuilder_testcase {
      * Test default datasource
      */
     public function test_datasource_default(): void {
+        global $DB;
+
         $this->resetAfterTest();
 
         $course = $this->getDataGenerator()->create_course();
@@ -64,7 +66,9 @@ final class comments_test extends core_reportbuilder_testcase {
             'area' => 'page_comments',
         ])->add('Super');
 
-        $this->waitForSecond(); // For consistent ordering we need distinct time for second user comments.
+        // Give the second user's comments distinct timestamps for consistent ordering.
+        $usertwocommentfirst->timecreated -= 1;
+        $DB->set_field('comments', 'timecreated', $usertwocommentfirst->timecreated, ['id' => $usertwocommentfirst->id]);
         $usertwocommentsecond = $generator->create_comment([
             'context' => $coursecontext,
             'component' => 'block_comments',

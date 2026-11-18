@@ -292,7 +292,7 @@ final class manager_test extends \advanced_testcase {
      * Tests that partial indexing works correctly.
      */
     public function test_partial_indexing(): void {
-        global $USER;
+        global $DB, $USER;
 
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -302,9 +302,9 @@ final class manager_test extends \advanced_testcase {
         $course = $generator->create_course();
         $forum = $generator->create_module('forum', ['course' => $course->id]);
 
-        // Index everything up to current. Ensure the course is older than current second so it
-        // definitely doesn't get indexed again next time.
-        $this->waitForSecond();
+        // Move the indexing clock past the initial fixtures so they are not indexed again.
+        $now = time() + 1;
+        \testable_core_search::fake_current_time($now);
         $search = \testable_core_search::instance();
         $search->index(false, 0);
 
@@ -312,8 +312,7 @@ final class manager_test extends \advanced_testcase {
         list($componentname, $varname) = $searcharea->get_config_var_name();
         $this->assertFalse(get_config($componentname, $varname . '_partial'));
 
-        // Add 3 discussions to the forum.
-        $now = time();
+        // Add 4 discussions to the forum.
         $generator->get_plugin_generator('mod_forum')->create_discussion(['course' => $course->id,
                 'forum' => $forum->id, 'userid' => $USER->id, 'timemodified' => $now,
                 'name' => 'Frog']);
@@ -326,7 +325,6 @@ final class manager_test extends \advanced_testcase {
         $generator->get_plugin_generator('mod_forum')->create_discussion(['course' => $course->id,
                 'forum' => $forum->id, 'userid' => $USER->id, 'timemodified' => $now + 2,
                 'name' => 'Werewolf']);
-        time_sleep_until($now + 3);
 
         // Clear the count of added documents.
         $search->get_engine()->get_and_clear_added_documents();
@@ -334,8 +332,8 @@ final class manager_test extends \advanced_testcase {
         // Make the search engine delay while indexing each document.
         $search->get_engine()->set_add_delay(1.2);
 
-        // Use fake time, starting from now.
-        \testable_core_search::fake_current_time(time());
+        // Move past all four discussion timestamps.
+        \testable_core_search::fake_current_time($now + 3);
 
         // Index with a limit of 2 seconds - it should index 2 of the documents (after the second
         // one, it will have taken 2.4 seconds so it will stop).
@@ -350,12 +348,11 @@ final class manager_test extends \advanced_testcase {
         $this->assertEquals(2, $searcharea->get_last_indexing_duration());
 
         // Add a label.
-        $generator->create_module('label', ['course' => $course->id, 'intro' => 'Vampire']);
+        $label = $generator->create_module('label', ['course' => $course->id, 'intro' => 'Vampire']);
+        $DB->set_field('label', 'timemodified', $now + 6, ['id' => $label->id]);
 
-        // Wait to next second (so as to not reindex the label more than once, as it will now
-        // be timed before the indexing run).
-        $this->waitForSecond();
-        \testable_core_search::fake_current_time(time());
+        // Move past the label timestamp so it is only indexed once.
+        \testable_core_search::fake_current_time($now + 7);
 
         // Next index with 1 second limit should do the label and not the forum - the logic is,
         // if it spent ages indexing an area last time, do that one last on next run.
@@ -482,16 +479,15 @@ final class manager_test extends \advanced_testcase {
         $course = $generator->create_course();
         $forum = $generator->create_module('forum', ['course' => $course->id]);
 
-        // Index everything up to current. Ensure the course is older than current second so it
-        // definitely doesn't get indexed again next time.
-        $this->waitForSecond();
+        // Move the indexing clock past the initial fixtures so they are not indexed again.
+        $now = time() + 1;
+        \testable_core_search::fake_current_time($now);
         $search = \testable_core_search::instance();
         $search->index(false, 0);
         $search->get_engine()->get_and_clear_added_documents();
 
         // Add 2 discussions to the forum, one of which happend just now, but the other is
         // incorrectly set to the future.
-        $now = time();
         $userid = get_admin()->id;
         $generator->get_plugin_generator('mod_forum')->create_discussion(['course' => $course->id,
                 'forum' => $forum->id, 'userid' => $userid, 'timemodified' => $now,
@@ -500,9 +496,8 @@ final class manager_test extends \advanced_testcase {
                 'forum' => $forum->id, 'userid' => $userid, 'timemodified' => $now + 100,
                 'name' => 'Toad']);
 
-        // Wait for a second so we're not actually on the same second as the forum post (there's a
-        // 1 second overlap between indexing; it would get indexed in both checks below otherwise).
-        $this->waitForSecond();
+        // Move past the first post so it is not indexed again on the next run.
+        \testable_core_search::fake_current_time($now + 1);
 
         // Index.
         $search->index(false);
@@ -525,7 +520,7 @@ final class manager_test extends \advanced_testcase {
      * Tests that indexing a specified context works correctly.
      */
     public function test_context_indexing(): void {
-        global $USER;
+        global $DB, $USER;
 
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -533,22 +528,25 @@ final class manager_test extends \advanced_testcase {
         // Create a course and two forums and a page.
         $generator = $this->getDataGenerator();
         $course = $generator->create_course();
-        $now = time();
+        $now = time() - 3;
         $forum1 = $generator->create_module('forum', ['course' => $course->id]);
         $generator->get_plugin_generator('mod_forum')->create_discussion(['course' => $course->id,
                 'forum' => $forum1->id, 'userid' => $USER->id, 'timemodified' => $now,
                 'name' => 'Frog']);
-        $this->waitForSecond();
         $generator->get_plugin_generator('mod_forum')->create_discussion(['course' => $course->id,
                 'forum' => $forum1->id, 'userid' => $USER->id, 'timemodified' => $now + 2,
                 'name' => 'Zombie']);
         $forum2 = $generator->create_module('forum', ['course' => $course->id]);
-        $this->waitForSecond();
         $generator->get_plugin_generator('mod_forum')->create_discussion(['course' => $course->id,
                 'forum' => $forum2->id, 'userid' => $USER->id, 'timemodified' => $now + 1,
                 'name' => 'Toad']);
         $generator->create_module('page', ['course' => $course->id]);
-        $generator->create_module('forum', ['course' => $course->id]);
+        $forum3 = $generator->create_module('forum', ['course' => $course->id]);
+
+        // Partial indexing needs distinct activity timestamps as well as post timestamps.
+        foreach ([$forum1, $forum2, $forum3] as $index => $forum) {
+            $DB->set_field('forum', 'timemodified', $now + $index, ['id' => $forum->id]);
+        }
 
         // Index forum 1 only.
         $search = \testable_core_search::instance();

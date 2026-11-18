@@ -201,8 +201,7 @@ final class indicators_test extends \advanced_testcase {
         $this->assertEquals($indicator::get_min_value(), $values[$user1->id][0]);
         $this->assertEquals($indicator::get_min_value(), $values[$user2->id][0]);
 
-        $beforecourseeventcreate = time();
-        sleep(1);
+        $beforecourseeventcreate = time() - 1;
 
         $store->write(\logstore_standard\event\unittest_executed::create([
             'context' => $coursecontext1,
@@ -258,8 +257,7 @@ final class indicators_test extends \advanced_testcase {
         $this->assertEquals($indicator::get_min_value(), $values[$user1->id][0]);
         $this->assertEquals($indicator::get_min_value(), $values[$user2->id][0]);
 
-        $beforecourseeventcreate = time();
-        sleep(1);
+        $beforecourseeventcreate = time() - 1;
 
         $store->write(\logstore_standard\event\unittest_executed::create([
             'context' => $activity1context,

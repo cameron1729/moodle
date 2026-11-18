@@ -126,7 +126,8 @@ final class dataset_manager_test extends \advanced_testcase {
         // Training and prediction files are not mixed up.
         $trainingfile1 = \core_analytics\dataset_manager::merge_datasets(array($file), $fakemodelid,
             '\core\analytics\time_splitting\quarters', \core_analytics\dataset_manager::LABELLED_FILEAREA, false);
-        $this->waitForSecond();
+        // Use a fixed name so the next merge cannot reuse the first dataset's filename.
+        $trainingfile1->rename($trainingfile1->get_filepath(), 'first.csv');
         $trainingfile2 = \core_analytics\dataset_manager::merge_datasets(array($file), $fakemodelid,
             '\core\analytics\time_splitting\quarters', \core_analytics\dataset_manager::LABELLED_FILEAREA, false);
 

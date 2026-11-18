@@ -337,6 +337,8 @@ final class cronhelper_test extends \advanced_testcase {
      * Test {@link backup_cron_automated_helper::is_course_modified}.
      */
     public function test_is_course_modified(): void {
+        global $DB;
+
         $this->resetAfterTest();
 
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
@@ -354,8 +356,8 @@ final class cronhelper_test extends \advanced_testcase {
         // New courses should be backed up.
         $this->assertTrue(testable_backup_cron_automated_helper::testable_is_course_modified($course->id, 0));
 
-        $timepriortobackup = time();
-        $this->waitForSecond();
+        $timepriortobackup = time() - 1;
+        $DB->set_field('logstore_standard_log', 'timecreated', $timepriortobackup - 1, ['courseid' => $course->id]);
         $otherarray = [
             'format' => backup::FORMAT_MOODLE,
             'mode' => backup::MODE_GENERAL,

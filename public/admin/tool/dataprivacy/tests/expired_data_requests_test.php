@@ -95,9 +95,9 @@ final class expired_data_requests_test extends data_privacy_testcase {
         $this->assertEquals(api::DATAREQUEST_STATUS_DOWNLOAD_READY, $request->get('status'));
         $this->assertEquals(2, $DB->count_records('files', $fileconditions));
 
-        // Change request expiry to 1 second and allow it to elapse.
+        // Backdate the request beyond the new one second expiry.
         set_config('privacyrequestexpiry', 1, 'tool_dataprivacy');
-        $this->waitForSecond();
+        $DB->set_field('tool_dataprivacy_request', 'timemodified', time() - 2, ['id' => $requestid]);
 
         // Re-run expiry deletion, confirm the request expires and export is deleted.
         $expiredrequests = data_request::get_expired_requests();
@@ -161,6 +161,8 @@ final class expired_data_requests_test extends data_privacy_testcase {
      * then tests is_expired() is returning the expected response.
      */
     public function test_is_expired(): void {
+        global $DB;
+
         $this->resetAfterTest();
         \core_privacy\local\request\writer::setup_real_writer_instance();
 
@@ -190,9 +192,9 @@ final class expired_data_requests_test extends data_privacy_testcase {
         $result = data_request::is_expired($request);
         $this->assertFalse($result);
 
-        // Let request expiry time lapse.
+        // Backdate the request beyond the new one second expiry.
         set_config('privacyrequestexpiry', 1, 'tool_dataprivacy');
-        $this->waitForSecond();
+        $DB->set_field('tool_dataprivacy_request', 'timemodified', time() - 2, ['id' => $requestid]);
 
         // Test Download ready (time expired) response.
         $request = new data_request($requestid);

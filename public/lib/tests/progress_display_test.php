@@ -35,8 +35,8 @@ final class progress_display_test extends \advanced_testcase {
         $this->assertEquals(1, $progress->get_current_state());
         $this->assertEquals(1, $progress->get_direction());
         $this->assertTimeCurrent($progress->get_last_wibble());
-        // Wait 1 second to ensure that all code in update_progress is run.
-        $this->waitForSecond();
+        // Backdate the last animation update so the next state is displayed.
+        $progress->set_last_wibble(time() - 1);
         $progress->update_progress();
         $this->assertEquals(2, $progress->get_current_state());
         $this->assertEquals(1, $progress->get_direction());
@@ -58,14 +58,14 @@ final class progress_display_test extends \advanced_testcase {
 
         // Set wibbler to final state and progress to check that it reverses direction.
         $progress->set_current_state(core_mock_progress_display::WIBBLE_STATES);
-        $this->waitForSecond();
+        $progress->set_last_wibble(time() - 1);
         $progress->update_progress();
         $this->assertEquals(core_mock_progress_display::WIBBLE_STATES - 1, $progress->get_current_state());
         $this->assertEquals(-1, $progress->get_direction());
 
         // Set wibbler to beginning and progress to check that it reverses direction.
         $progress->set_current_state(0);
-        $this->waitForSecond();
+        $progress->set_last_wibble(time() - 1);
         $progress->update_progress();
         $this->assertEquals(1, $progress->get_current_state());
         $this->assertEquals(1, $progress->get_direction());
@@ -84,6 +84,10 @@ final class progress_display_test extends \advanced_testcase {
 class core_mock_progress_display extends \core\progress\display {
     public function get_last_wibble() {
         return $this->lastwibble;
+    }
+
+    public function set_last_wibble(int $time): void {
+        $this->lastwibble = $time;
     }
 
     public function get_current_state() {

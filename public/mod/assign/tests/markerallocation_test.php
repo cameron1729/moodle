@@ -320,6 +320,7 @@ final class markerallocation_test extends \advanced_testcase {
      * Test functionality around having multiple allocated markers.
      */
     public function test_multiple_marker_allocation(): void {
+        global $DB;
 
         $this->setup_data();
         $assignment = $this->create_assignment();
@@ -328,10 +329,11 @@ final class markerallocation_test extends \advanced_testcase {
         $markers = $assignment->get_marker_allocations($this->users[2]->id);
         $this->assertCount(0, $markers);
 
-        // Wait a small amount of time so we can test whether grade timemodified is updated.
+        // Backdate the grade so we can check that its modification time changes.
         $gradeobject = $assignment->get_user_grade($this->users[2]->id, true);
+        $gradeobject->timemodified = time() - 1;
+        $DB->set_field('assign_grades', 'timemodified', $gradeobject->timemodified, ['id' => $gradeobject->id]);
         $timemodified = $gradeobject->timemodified;
-        sleep(1);
 
         // Allocate both teachers to the student assignment.
         $assignment->update_marker_allocations($this->users[2]->id, [
@@ -350,9 +352,10 @@ final class markerallocation_test extends \advanced_testcase {
         $mark = $assignment->get_mark($gradeobject->id, $this->users[0]->id);
         $this->assertNull($mark);
 
-        // Wait a small amount of time so we can test whether grade timemodified is updated.
+        // Backdate the grade so we can check that its modification time changes.
+        $gradeobject->timemodified = time() - 1;
+        $DB->set_field('assign_grades', 'timemodified', $gradeobject->timemodified, ['id' => $gradeobject->id]);
         $timemodified = $gradeobject->timemodified;
-        sleep(1);
 
         // Assign a mark as teacher1.
         $gradeobject->grader = $this->users[0]->id;
