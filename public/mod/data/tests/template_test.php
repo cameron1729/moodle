@@ -96,21 +96,29 @@ final class template_test extends \advanced_testcase {
 
         // Generate an entry.
         $generator = $this->getDataGenerator()->get_plugin_generator('mod_data');
-        $fieldrecord = (object)['name' => 'myfield', 'type' => 'text'];
-        $field = $generator->create_field($fieldrecord, $activity);
-        $otherfieldrecord = (object)['name' => 'otherfield', 'type' => 'text'];
-        $otherfield = $generator->create_field($otherfieldrecord, $activity);
+        $contents = [];
+        $replace = [];
+        if ($enableexport || str_contains($templatecontent, '[[') || str_contains($templatecontent, '##otherfields##')) {
+            $field = $generator->create_field((object)['name' => 'myfield', 'type' => 'text'], $activity);
+            $otherfield = $generator->create_field((object)['name' => 'otherfield', 'type' => 'text'], $activity);
+            $contents = [
+                $field->field->id => 'Example entry',
+                $otherfield->field->id => 'Another example',
+            ];
+            $replace = [
+                '{fieldid}' => $field->field->id,
+                '{fieldname}' => $field->field->name,
+                '{fielddescription}' => $field->field->description,
+            ];
+        }
 
         $this->setUser($user);
 
         $entryid = $generator->create_entry(
             $activity,
-            [
-                $field->field->id => 'Example entry',
-                $otherfield->field->id => 'Another example',
-            ],
+            $contents,
             0,
-            ['Cats', 'Dogs'],
+            str_contains($templatecontent, '##tags##') ? ['Cats', 'Dogs'] : [],
             ['approved' => $approved]
         );
 
@@ -145,13 +153,10 @@ final class template_test extends \advanced_testcase {
         }
 
         // Some cooked variables for the regular expression.
-        $replace = [
+        $replace += [
             '{authorfullname}' => fullname($author),
             '{timeadded}' => userdate($entry->timecreated, get_string('strftimedatemonthabbr', 'langconfig')),
             '{timemodified}' => userdate($entry->timemodified, get_string('strftimedatemonthabbr', 'langconfig')),
-            '{fieldid}' => $field->field->id,
-            '{fieldname}' => $field->field->name,
-            '{fielddescription}' => $field->field->description,
             '{entryid}' => $entry->id,
             '{cmid}' => $cm->id,
             '{courseid}' => $course->id,
