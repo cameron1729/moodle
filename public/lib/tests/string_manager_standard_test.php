@@ -26,6 +26,7 @@
 namespace core;
 
 use core_string_manager_standard;
+use org\bovigo\vfs\vfsStream;
 
 defined('MOODLE_INTERNAL') || die();
 
@@ -43,6 +44,62 @@ require_once($CFG->libdir.'/moodlelib.php');
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 final class string_manager_standard_test extends \advanced_testcase {
+
+    /**
+     * English files can be reused without caching local overrides or dynamic strings.
+     */
+    public function test_english_file_cache(): void {
+        global $CFG;
+
+        $this->resetAfterTest();
+        $root = vfsStream::setup('strings', null, [
+            'lang' => ['en' => [
+                'moodle.php' => '<?php $string["example"] = "Original";',
+                'admin.php' => '<?php $string["example"] = $component . ":" . $CFG->lang;',
+            ]],
+            'en_local' => [],
+            'fr' => ['langconfig.php' => '<?php $string["parentlanguage"] = "en";'],
+        ])->url();
+        $stringman = new core_string_manager_standard($root, $root, []);
+        $load = static function (...$args) use ($CFG, $root, $stringman): string {
+            $originalroot = $CFG->dirroot;
+            try {
+                $CFG->dirroot = $root;
+                return $stringman->load_component_strings(...$args)['example'];
+            } finally {
+                $CFG->dirroot = $originalroot;
+            }
+        };
+
+        try {
+            $stringman->reset_caches(true);
+            $this->assertSame('Original', $load('core', 'en'));
+            file_put_contents("$root/lang/en/moodle.php", '<?php $string["example"] = "Updated";');
+
+            $stringman->reset_caches(true);
+            $this->assertSame('Original', $load('core', 'en'));
+            $this->assertSame('Updated', $load('core', 'en', disablecache: true));
+            $stringman->reset_caches();
+            $this->assertSame('Updated', $load('core', 'en'));
+
+            foreach (['first', 'second'] as $version) {
+                file_put_contents("$root/en_local/moodle.php", "<?php \$string['example'] = 'Local $version';");
+                file_put_contents("$root/fr/moodle.php", "<?php \$string['example'] = 'French $version';");
+                $stringman->reset_caches(true);
+                $this->assertSame("Local $version", $load('core', 'en'));
+                $this->assertSame("French $version", $load('core', 'fr'));
+            }
+            $this->assertSame('Updated', $load('core', 'en', disablelocal: true));
+
+            foreach (['en', 'fr'] as $lang) {
+                $CFG->lang = $lang;
+                $stringman->reset_caches(true);
+                $this->assertSame("core_admin:$lang", $load('core_admin', 'en'));
+            }
+        } finally {
+            $stringman->reset_caches();
+        }
+    }
 
     public function test_string_manager_instance(): void {
         $this->resetAfterTest();
