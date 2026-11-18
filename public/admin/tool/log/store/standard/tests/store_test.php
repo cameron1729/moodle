@@ -497,7 +497,11 @@ final class store_test extends \advanced_testcase {
         $store->write(\logstore_standard\event\unittest_executed::create([
                 'context' => \context_course::instance($course->id),
                 'other' => ['sample' => 5, 'xx' => 10]]));
-        $this->waitForSecond();
+        // Keep the two log entries in a consistent order through backup and restore.
+        $DB->set_field('logstore_standard_log', 'timecreated', time() - 1, [
+            'courseid' => $course->id,
+            'target' => 'unittest',
+        ]);
         $store->write(\logstore_standard\event\unittest_executed::create([
                 'context' => \context_course::instance($course->id)]));
 

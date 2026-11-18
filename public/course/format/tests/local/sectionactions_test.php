@@ -709,13 +709,10 @@ final class sectionactions_test extends \advanced_testcase {
         );
         $section = get_fast_modinfo($course)->get_section_info(1);
 
-        $sectionrecord = $DB->get_record('course_sections', ['id' => $section->id]);
-        $oldtimemodified = $sectionrecord->timemodified;
+        $oldtimemodified = time() - 1;
+        $DB->set_field('course_sections', 'timemodified', $oldtimemodified, ['id' => $section->id]);
 
         $sectionactions = new sectionactions($course);
-
-        // Ensuring that the section update occurs at a different timestamp.
-        $this->waitForSecond();
 
         // The timemodified should only be updated if the section is actually updated.
         $result = $sectionactions->update($section, []);

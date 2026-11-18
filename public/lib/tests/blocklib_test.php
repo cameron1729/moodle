@@ -691,10 +691,10 @@ final class blocklib_test extends \advanced_testcase {
         $blocks = $blockmanager->get_blocks_for_region($regionname);
         $block = reset($blocks);
 
-        // Wait until at least the next second.
-        while (time() === $after) {
-            usleep(100000);
-        }
+        // Backdate the stored timestamp so saving settings must update it.
+        $blockdata->timemodified = time() - 1;
+        $block->instance->timemodified = $blockdata->timemodified;
+        $DB->set_field('block_instances', 'timemodified', $blockdata->timemodified, ['id' => $blockdata->id]);
 
         // Update block settings.
         $this->setAdminUser();
@@ -711,10 +711,10 @@ final class blocklib_test extends \advanced_testcase {
                 $newblockdata->timemodified > $blockdata->timemodified);
         $this->assertEquals($blockdata->timecreated, $newblockdata->timecreated);
 
-        // Also try repositioning the block.
-        while (time() === $after) {
-            usleep(100000);
-        }
+        // Backdate it again to check repositioning also updates the timestamp.
+        $newblockdata->timemodified = time() - 1;
+        $block->instance->timemodified = $newblockdata->timemodified;
+        $DB->set_field('block_instances', 'timemodified', $newblockdata->timemodified, ['id' => $newblockdata->id]);
         $before = time();
         $blockmanager->reposition_block($blockdata->id, $regionname, 10);
         $after = time();

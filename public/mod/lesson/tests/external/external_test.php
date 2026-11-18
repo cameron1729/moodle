@@ -1180,7 +1180,13 @@ final class external_test extends \core_external\tests\externallib_testcase {
         $this->assertTimeCurrent($result['data']['students'][0]['attempts'][0]['timeend']);
 
         // Add a new attempt (same user).
-        sleep(1);
+        // Give the first attempt earlier timestamps so reports consistently order the attempts.
+        $conditions = ['lessonid' => $this->lesson->id, 'userid' => $this->student->id];
+        $time = time() - 1;
+        $DB->set_field('lesson_timer', 'starttime', $time, $conditions);
+        $DB->set_field('lesson_timer', 'lessontime', $time, $conditions);
+        $DB->set_field('lesson_grades', 'completed', $time, $conditions);
+        $DB->set_field('lesson_attempts', 'timeseen', $time, $conditions);
         // Allow first retake.
         $DB->set_field('lesson', 'retake', 1, array('id' => $this->lesson->id));
         // Create a finished attempt with correct answer.
@@ -1251,7 +1257,13 @@ final class external_test extends \core_external\tests\externallib_testcase {
         $this->create_attempt($this->student, true, true);
 
         $DB->set_field('lesson', 'retake', 1, array('id' => $this->lesson->id));
-        sleep(1);
+        // Give the first attempt earlier timestamps so reports consistently order the attempts.
+        $conditions = ['lessonid' => $this->lesson->id, 'userid' => $this->student->id];
+        $time = time() - 1;
+        $DB->set_field('lesson_timer', 'starttime', $time, $conditions);
+        $DB->set_field('lesson_timer', 'lessontime', $time, $conditions);
+        $DB->set_field('lesson_grades', 'completed', $time, $conditions);
+        $DB->set_field('lesson_attempts', 'timeseen', $time, $conditions);
         $this->create_attempt($this->student, false, false);
 
         $this->setAdminUser();
