@@ -163,8 +163,9 @@ final class theme_config_test extends advanced_testcase {
         global $CFG;
 
         $this->resetAfterTest();
-        $theme = theme_config::load('boost');
-        $editorscss = $CFG->dirroot.'/theme/boost/scss/editor.scss';
+        $CFG->themedir = __DIR__ . '/fixtures/editorthemes';
+        $theme = theme_config::load('editorroot');
+        $editorscss = $CFG->themedir . '/editorroot/scss/editor.scss';
 
         $this->assertTrue(file_exists($editorscss));
         $compiler = new core_scss();
@@ -182,8 +183,9 @@ final class theme_config_test extends advanced_testcase {
         global $CFG;
 
         $this->resetAfterTest();
-        $theme = theme_config::load('classic');
-        $editorscss = $CFG->dirroot.'/theme/boost/scss/editor.scss';
+        $CFG->themedir = __DIR__ . '/fixtures/editorthemes';
+        $theme = theme_config::load('editorchild');
+        $editorscss = $CFG->themedir . '/editorroot/scss/editor.scss';
 
         $this->assertTrue(file_exists($editorscss));
         $compiler = new core_scss();
