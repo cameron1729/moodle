@@ -45,7 +45,6 @@ final class downloader_test extends \advanced_testcase {
      * @param array $groupmembers the groups definition
      * @param array|null $filterusers the filtered users (null for all users)
      * @param bool $blindmarking if the assign has blind marking
-     * @param bool $downloadasfolder if the download as folder preference is set
      * @param array $expected the expected file list
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('load_filelist_provider')]
@@ -54,16 +53,11 @@ final class downloader_test extends \advanced_testcase {
         array $groupmembers,
         ?array $filterusers,
         bool $blindmarking,
-        bool $downloadasfolder,
         array $expected
     ): void {
         global $CFG;
         $this->resetAfterTest();
         $this->setAdminUser();
-
-        if (!$downloadasfolder) {
-            set_user_preference('assign_downloadasfolders', 0);
-        }
 
         // Create course and enrols.
         $course = $this->getDataGenerator()->create_course();
@@ -127,12 +121,24 @@ final class downloader_test extends \advanced_testcase {
             }
         }
         $manager = new assign($context, $cm, $course);
-        $downloader = new downloader($manager, $filterusers);
-        $hasfiles = $downloader->load_filelist();
 
         // Expose protected filelist attribute.
         $rc = new \ReflectionClass(downloader::class);
         $rcp = $rc->getProperty('filesforzipping');
+
+        $actualpaths = [];
+        foreach (['folders', 'files'] as $mode) {
+            if ($mode === 'files') {
+                set_user_preference('assign_downloadasfolders', 0);
+            }
+
+            $downloader = new downloader($manager, $filterusers);
+            $hasfiles = $downloader->load_filelist();
+            $actualpaths[$mode] = array_keys($rcp->getValue($downloader));
+
+            $this->assertEquals($hasfiles, !empty($expected), $mode);
+            $this->assertCount(count($expected), $actualpaths[$mode], $mode);
+        }
 
         // Add some replacements.
         $search = ['PARTICIPANT', 'DEFAULTTEAM'];
@@ -150,15 +156,11 @@ final class downloader_test extends \advanced_testcase {
             $replace[] = $this->prepare_filename_text($group->name);
         }
 
-        // Validate values.
-        $filelist = $rcp->getValue($downloader);
-        $result = array_keys($filelist);
-
-        $this->assertEquals($hasfiles, !empty($expected));
-        $this->assertCount(count($expected), $result);
-        foreach ($expected as $path) {
-            $value = str_replace($search, $replace, $path);
-            $this->assertTrue(in_array($value, $result));
+        foreach (['folders' => $expected, 'files' => str_replace('/', '_', $expected)] as $mode => $paths) {
+            foreach ($paths as $path) {
+                $value = str_replace($search, $replace, $path);
+                $this->assertContains($value, $actualpaths[$mode], $mode);
+            }
         }
     }
 
@@ -178,52 +180,13 @@ final class downloader_test extends \advanced_testcase {
      * @return array of scenarios
      */
     public static function load_filelist_provider(): array {
-        $downloadasfoldertests = static::load_filelist_downloadasfolder_scenarios();
-        $downloadasfilestests = static::load_filelist_downloadasfiles_scenarios();
-        return array_merge(
-            $downloadasfoldertests,
-            $downloadasfilestests,
-        );
-    }
-
-    /**
-     * Generate the standard test scenarios for load_filelist with download as file.
-     *
-     * The scenarios are the same as download as folder but replacing the "/" of the files
-     * by a "_" and setting the downloadasfolder to false.
-     *
-     * @return array of scenarios
-     */
-    private static function load_filelist_downloadasfiles_scenarios(): array {
-        $result = static::load_filelist_downloadasfolder_scenarios("Download as files:");
-        // Transform paths from files.
-        foreach ($result as $scenario => $info) {
-            $info['downloadasfolder'] = false;
-            foreach ($info['expected'] as $key => $path) {
-                $info['expected'][$key] = str_replace('/', '_', $path);
-            }
-            $result[$scenario] = $info;
-        }
-        return $result;
-    }
-
-    /**
-     * Generate the standard test scenarios for load_filelist with download as folder.
-     *
-     * @param string $prefix the scenarios prefix
-     * @return array of scenarios
-     */
-    private static function load_filelist_downloadasfolder_scenarios(
-        string $prefix = "Download as folders:",
-    ): array {
         return [
             // Test without team submissions.
-            $prefix . ' All users without groups' => [
+            'All users without groups' => [
                 'teamsubmission' => false,
                 'groupmembers' => [],
                 'filterusers' => null,
                 'blindmarking' => false,
-                'downloadasfolder' => true,
                 'expected' => [
                     'STUDENT1_STUDENT1.ID_assignsubmission_file/submissionsample01.txt',
                     'STUDENT1_STUDENT1.ID_assignsubmission_file/submissionsample02.txt',
@@ -235,12 +198,11 @@ final class downloader_test extends \advanced_testcase {
                     'STUDENT4_STUDENT4.ID_assignsubmission_file/submissionsample02.txt',
                 ],
             ],
-            $prefix . ' Filtered users' => [
+            'Filtered users' => [
                 'teamsubmission' => false,
                 'groupmembers' => [],
                 'filterusers' => ['student1', 'student2'],
                 'blindmarking' => false,
-                'downloadasfolder' => true,
                 'expected' => [
                     'STUDENT1_STUDENT1.ID_assignsubmission_file/submissionsample01.txt',
                     'STUDENT1_STUDENT1.ID_assignsubmission_file/submissionsample02.txt',
@@ -248,27 +210,25 @@ final class downloader_test extends \advanced_testcase {
                     'STUDENT2_STUDENT2.ID_assignsubmission_file/submissionsample02.txt',
                 ],
             ],
-            $prefix . ' Filtering users without submissions' => [
+            'Filtering users without submissions' => [
                 'teamsubmission' => false,
                 'groupmembers' => [],
                 'filterusers' => ['student1', 'student5'],
                 'blindmarking' => false,
-                'downloadasfolder' => true,
                 'expected' => [
                     'STUDENT1_STUDENT1.ID_assignsubmission_file/submissionsample01.txt',
                     'STUDENT1_STUDENT1.ID_assignsubmission_file/submissionsample02.txt',
                 ],
             ],
-            $prefix . ' Asking only for users without submissions' => [
+            'Asking only for users without submissions' => [
                 'teamsubmission' => false,
                 'groupmembers' => [],
                 'filterusers' => ['student5'],
                 'blindmarking' => false,
-                'downloadasfolder' => true,
                 'expected' => [],
             ],
             // Test with team submissions and no default team.
-            $prefix . ' All users with all users in groups' => [
+            'All users with all users in groups' => [
                 'teamsubmission' => true,
                 'groupmembers' => [
                     'group1' => ['student1'],
@@ -277,7 +237,6 @@ final class downloader_test extends \advanced_testcase {
                 ],
                 'filterusers' => null,
                 'blindmarking' => false,
-                'downloadasfolder' => true,
                 'expected' => [
                     'GROUP1_GROUP1.ID_assignsubmission_file/submissionsample01.txt',
                     'GROUP1_GROUP1.ID_assignsubmission_file/submissionsample02.txt',
@@ -287,7 +246,7 @@ final class downloader_test extends \advanced_testcase {
                     'GROUP3_GROUP3.ID_assignsubmission_file/submissionsample02.txt',
                 ],
             ],
-            $prefix . ' Filtering users with disjoined groups' => [
+            'Filtering users with disjoined groups' => [
                 'teamsubmission' => true,
                 'groupmembers' => [
                     'group1' => ['student1'],
@@ -296,7 +255,6 @@ final class downloader_test extends \advanced_testcase {
                 ],
                 'filterusers' => ['student1', 'student2'],
                 'blindmarking' => false,
-                'downloadasfolder' => true,
                 'expected' => [
                     'GROUP1_GROUP1.ID_assignsubmission_file/submissionsample01.txt',
                     'GROUP1_GROUP1.ID_assignsubmission_file/submissionsample02.txt',
@@ -304,7 +262,7 @@ final class downloader_test extends \advanced_testcase {
                     'GROUP2_GROUP2.ID_assignsubmission_file/submissionsample02.txt',
                 ],
             ],
-            $prefix . ' Filtering users with default teams who does not do a submission' => [
+            'Filtering users with default teams who does not do a submission' => [
                 'teamsubmission' => true,
                 'groupmembers' => [
                     'group1' => ['student1'],
@@ -313,7 +271,6 @@ final class downloader_test extends \advanced_testcase {
                 ],
                 'filterusers' => ['student1', 'student5'],
                 'blindmarking' => false,
-                'downloadasfolder' => true,
                 'expected' => [
                     'GROUP1_GROUP1.ID_assignsubmission_file/submissionsample01.txt',
                     'GROUP1_GROUP1.ID_assignsubmission_file/submissionsample02.txt',
@@ -321,7 +278,7 @@ final class downloader_test extends \advanced_testcase {
                     'GROUP3_GROUP3.ID_assignsubmission_file/submissionsample02.txt',
                 ],
             ],
-            $prefix . ' Filtering users without submission but member of a group' => [
+            'Filtering users without submission but member of a group' => [
                 'teamsubmission' => true,
                 'groupmembers' => [
                     'group1' => ['student1'],
@@ -332,21 +289,19 @@ final class downloader_test extends \advanced_testcase {
                     'student5'
                 ],
                 'blindmarking' => false,
-                'downloadasfolder' => true,
                 'expected' => [
                     'GROUP3_GROUP3.ID_assignsubmission_file/submissionsample01.txt',
                     'GROUP3_GROUP3.ID_assignsubmission_file/submissionsample02.txt',
                 ],
             ],
             // Test with default team.
-            $prefix . ' All users with users in the default team' => [
+            'All users with users in the default team' => [
                 'teamsubmission' => true,
                 'groupmembers' => [
                     'group1' => ['student1', 'student2'],
                 ],
                 'filterusers' => null,
                 'blindmarking' => false,
-                'downloadasfolder' => true,
                 'expected' => [
                     'GROUP1_GROUP1.ID_assignsubmission_file/submissionsample01.txt',
                     'GROUP1_GROUP1.ID_assignsubmission_file/submissionsample02.txt',
@@ -354,40 +309,37 @@ final class downloader_test extends \advanced_testcase {
                     'DEFAULTTEAM_assignsubmission_file/submissionsample02.txt',
                 ],
             ],
-            $prefix . ' Filtered users in groups with users in the default team' => [
+            'Filtered users in groups with users in the default team' => [
                 'teamsubmission' => true,
                 'groupmembers' => [
                     'group1' => ['student1', 'student2'],
                 ],
                 'filterusers' => ['student1', 'student2'],
                 'blindmarking' => false,
-                'downloadasfolder' => true,
                 'expected' => [
                     'GROUP1_GROUP1.ID_assignsubmission_file/submissionsample01.txt',
                     'GROUP1_GROUP1.ID_assignsubmission_file/submissionsample02.txt',
                 ],
             ],
-            $prefix . ' Filtered users without groups with users in the default team' => [
+            'Filtered users without groups with users in the default team' => [
                 'teamsubmission' => true,
                 'groupmembers' => [
                     'group1' => ['student1', 'student2'],
                 ],
                 'filterusers' => ['student3', 'student4'],
                 'blindmarking' => false,
-                'downloadasfolder' => true,
                 'expected' => [
                     'DEFAULTTEAM_assignsubmission_file/submissionsample01.txt',
                     'DEFAULTTEAM_assignsubmission_file/submissionsample02.txt',
                 ],
             ],
-            $prefix . ' Filtered users with some users in the default team' => [
+            'Filtered users with some users in the default team' => [
                 'teamsubmission' => true,
                 'groupmembers' => [
                     'group1' => ['student1', 'student2'],
                 ],
                 'filterusers' => ['student1', 'student3'],
                 'blindmarking' => false,
-                'downloadasfolder' => true,
                 'expected' => [
                     'GROUP1_GROUP1.ID_assignsubmission_file/submissionsample01.txt',
                     'GROUP1_GROUP1.ID_assignsubmission_file/submissionsample02.txt',
@@ -395,7 +347,7 @@ final class downloader_test extends \advanced_testcase {
                     'DEFAULTTEAM_assignsubmission_file/submissionsample02.txt',
                 ],
             ],
-            $prefix . ' Filtering users with joined groups' => [
+            'Filtering users with joined groups' => [
                 'teamsubmission' => true,
                 'groupmembers' => [
                     'group1' => ['student1', 'student2'],
@@ -403,7 +355,6 @@ final class downloader_test extends \advanced_testcase {
                 ],
                 'filterusers' => ['student1', 'student2'],
                 'blindmarking' => false,
-                'downloadasfolder' => true,
                 'expected' => [
                     'GROUP1_GROUP1.ID_assignsubmission_file/submissionsample01.txt',
                     'GROUP1_GROUP1.ID_assignsubmission_file/submissionsample02.txt',
@@ -412,12 +363,11 @@ final class downloader_test extends \advanced_testcase {
                 ],
             ],
             // Tests with blind marking.
-            $prefix . ' All users without groups and blindmarking' => [
+            'All users without groups and blindmarking' => [
                 'teamsubmission' => false,
                 'groupmembers' => [],
                 'filterusers' => null,
                 'blindmarking' => true,
-                'downloadasfolder' => true,
                 'expected' => [
                     'PARTICIPANT_STUDENT1.ID_assignsubmission_file/submissionsample01.txt',
                     'PARTICIPANT_STUDENT1.ID_assignsubmission_file/submissionsample02.txt',
@@ -429,12 +379,11 @@ final class downloader_test extends \advanced_testcase {
                     'PARTICIPANT_STUDENT4.ID_assignsubmission_file/submissionsample02.txt',
                 ],
             ],
-            $prefix . ' Filtered users without groups and blindmarking' => [
+            'Filtered users without groups and blindmarking' => [
                 'teamsubmission' => false,
                 'groupmembers' => [],
                 'filterusers' => ['student1', 'student2'],
                 'blindmarking' => true,
-                'downloadasfolder' => true,
                 'expected' => [
                     'PARTICIPANT_STUDENT1.ID_assignsubmission_file/submissionsample01.txt',
                     'PARTICIPANT_STUDENT1.ID_assignsubmission_file/submissionsample02.txt',
