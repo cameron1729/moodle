@@ -23,6 +23,7 @@ require_once($CFG->dirroot . '/mod/quiz/report/statistics/report.php');
 require_once($CFG->dirroot . '/mod/quiz/report/statistics/statisticslib.php');
 require_once($CFG->dirroot . '/mod/quiz/report/reportlib.php');
 require_once($CFG->dirroot . '/mod/quiz/tests/quiz_question_helper_test_trait.php');
+require_once(__DIR__ . '/fixtures/clock_lock_factory.php');
 
 /**
  * Tests for statistics report
@@ -36,6 +37,9 @@ require_once($CFG->dirroot . '/mod/quiz/tests/quiz_question_helper_test_trait.ph
 final class quiz_statistics_report_test extends \advanced_testcase {
 
     use \quiz_question_helper_test_trait;
+
+    /** @var \frozen_clock Clock used to simulate lock waits. */
+    protected \frozen_clock $clock;
 
     /**
      * Secondary database connection for creating locks.
@@ -82,12 +86,22 @@ final class quiz_statistics_report_test extends \advanced_testcase {
         $reflectiondb = new \ReflectionProperty($lockfactory, 'db');
         $reflectiondb->setValue($lockfactory, self::$lockdb);
         self::$lockfactory = $lockfactory;
+
+        $this->clock = $this->mock_clock_with_frozen();
+        clock_lock_factory::$factoryclass = $lockfactoryclass;
+        $CFG->lock_factory = clock_lock_factory::class;
     }
 
     /**
      * Dispose of the extra DB connection and lock factory.
      */
     public function tearDown(): void {
+        global $CFG;
+
+        if (clock_lock_factory::$factoryclass !== null) {
+            $CFG->lock_factory = clock_lock_factory::$factoryclass;
+            clock_lock_factory::$factoryclass = null;
+        }
         self::$lockdb->dispose();
         self::$lockdb = null;
         self::$lockfactory = null;
@@ -114,8 +128,8 @@ final class quiz_statistics_report_test extends \advanced_testcase {
     /**
      * Test locking the calculation process.
      *
-     * When there is a lock on the hash code, test_get_all_stats_and_analysis() should wait until the lock timeout, then throw an
-     * exception.
+     * When there is a lock on the hash code, get_all_stats_and_analysis() should wait until the lock timeout,
+     * then return no statistics and emit debugging.
      *
      * When there is no lock (or the lock has been released), it should return a result.
      *
@@ -135,11 +149,12 @@ final class quiz_statistics_report_test extends \advanced_testcase {
         $timeoutseconds = 20;
         set_config('getstatslocktimeout', $timeoutseconds, 'quiz_statistics');
         $lock = self::$lockfactory->get_lock($qubaids->get_hash_code(), 0);
+        $this->assertInstanceOf(\core\lock\lock::class, $lock);
 
         $progress = new \core\progress\none();
 
         $this->resetDebugging();
-        $timebefore = microtime(true);
+        $timebefore = $this->clock->time();
         try {
             $result = $report->get_all_stats_and_analysis(
                 $quiz,
@@ -149,10 +164,10 @@ final class quiz_statistics_report_test extends \advanced_testcase {
                 $questions,
                 $progress
             );
-            $timeafter = microtime(true);
+            $timeafter = $this->clock->time();
 
-            // Verify that we waited as long as the timeout.
-            $this->assertEqualsWithDelta($timeoutseconds, $timeafter - $timebefore, 1);
+            // Verify that the requested waits add up to the timeout.
+            $this->assertSame($timeoutseconds, $timeafter - $timebefore);
             $this->assertDebuggingCalled('Could not get lock on ' .
                     $qubaids->get_hash_code() . ' (Quiz ID ' . $quiz->id . ') after ' .
                     $timeoutseconds . ' seconds');
@@ -197,12 +212,13 @@ final class quiz_statistics_report_test extends \advanced_testcase {
         set_config('getstatslocktimeout', $timeoutseconds, 'quiz_statistics');
 
         $lock = self::$lockfactory->get_lock($qubaids->get_hash_code(), 0);
+        $this->assertInstanceOf(\core\lock\lock::class, $lock);
 
         $this->resetDebugging();
         try {
             $progress = new \core\progress\none();
 
-            $timebefore = microtime(true);
+            $timebefore = $this->clock->time();
             $result = $report->get_all_stats_and_analysis(
                 $quiz,
                 $whichattempts,
@@ -212,10 +228,10 @@ final class quiz_statistics_report_test extends \advanced_testcase {
                 $progress,
                 false
             );
-            $timeafter = microtime(true);
+            $timeafter = $this->clock->time();
 
             // Verify that we did not wait for the timeout before returning.
-            $this->assertLessThan($timeoutseconds, $timeafter - $timebefore);
+            $this->assertSame(0, $timeafter - $timebefore);
             $this->assertEquals([null, null], $result);
             $this->assertDebuggingNotCalled();
         } finally {
