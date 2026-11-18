@@ -55,18 +55,27 @@ class analysis {
      */
     private $lock;
 
+    /** @var \core\clock Clock used for analysis timings. */
+    protected readonly \core\clock $clock;
+
     /**
      * Constructor.
      *
      * @param \core_analytics\local\analyser\base   $analyser
      * @param bool                                  $includetarget Whether to calculate the target or not.
      * @param \core_analytics\local\analysis\result $result
+     * @param \core\clock|null $clock Clock used for analysis timings.
      */
-    public function __construct(\core_analytics\local\analyser\base $analyser, bool $includetarget,
-            \core_analytics\local\analysis\result $result) {
+    public function __construct(
+        \core_analytics\local\analyser\base $analyser,
+        bool $includetarget,
+        \core_analytics\local\analysis\result $result,
+        ?\core\clock $clock = null,
+    ) {
         $this->analyser = $analyser;
         $this->includetarget = $includetarget;
         $this->result = $result;
+        $this->clock = $clock ?? \core\di::get(\core\clock::class);
 
         // We cache the first time analysables were analysed because time-splitting methods can depend on these info.
         self::fill_firstanalyses_cache($this->analyser->get_modelid());
@@ -94,7 +103,7 @@ class analysis {
 
         $processedanalysables = $this->get_processed_analysables();
 
-        $inittime = microtime(true);
+        $inittime = (float)$this->clock->now()->format('U.u');
         foreach ($analysables as $analysable) {
             $processed = false;
 
@@ -133,7 +142,7 @@ class analysis {
                 }
 
                 // Apply time limit.
-                $timespent = microtime(true) - $inittime;
+                $timespent = (float)$this->clock->now()->format('U.u') - $inittime;
                 if ($modeltimelimit <= $timespent) {
                     break;
                 }
@@ -608,7 +617,7 @@ class analysis {
     protected function update_analysable_analysed_time(array $processedanalysables, int $analysableid) {
         global $DB;
 
-        $now = time();
+        $now = $this->clock->time();
 
         if (!empty($processedanalysables[$analysableid])) {
             $obj = $processedanalysables[$analysableid];
