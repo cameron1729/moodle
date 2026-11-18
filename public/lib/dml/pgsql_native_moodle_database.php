@@ -58,6 +58,27 @@ class pgsql_native_moodle_database extends moodle_database {
     /** @var array Results of individual table lookups during PHPUnit. */
     private array $phpunittableexists = [];
 
+    /** @var array Session-local prepared statements used in PHPUnit, by SQL. */
+    private array $phpunitpreparedqueries = [];
+
+    /** @var array Bounded occurrence counts, avoiding preparation of one-off queries. */
+    private array $phpunitqueryuses = [];
+
+    /** @var int Schema version when the prepared statements were created. */
+    private int $phpunitpreparedversion = -1;
+
+    /** @var int Unique statement counter for this connection. */
+    private int $phpunitpreparedcounter = 0;
+
+    /** @var bool Whether this PHPUnit connection supports session-local prepared statements. */
+    private bool $phpunitreuseplans = false;
+
+    /** @var int Schema generation shared by PostgreSQL test connections. */
+    private static int $phpunitplanversion = 0;
+
+    /** @var bool Whether commit or rollback can change the schema or session settings again. */
+    private bool $phpunitplantransactionchanged = false;
+
     /** @var array $dbhcursor keep track of open cursors */
     private $dbhcursor = [];
 
@@ -157,6 +178,11 @@ class pgsql_native_moodle_database extends moodle_database {
         }
 
         $this->store_settings($dbhost, $dbuser, $dbpass, $dbname, $prefix, $dboptions);
+        $this->phpunitreuseplans = false;
+        $this->phpunitpreparedqueries = [];
+        $this->phpunitqueryuses = [];
+        $this->phpunitplantransactionchanged = false;
+
 
         $pass = addcslashes($this->dbpass, "'\\");
 
@@ -188,12 +214,19 @@ class pgsql_native_moodle_database extends moodle_database {
             $connection .= " connect_timeout=".$this->dboptions['connecttimeout'];
         }
 
+        $this->phpunitreuseplans = defined('PHPUNIT_TEST') && PHPUNIT_TEST
+            && !$this->external && empty($this->dboptions['dbpersist']) && !$this->want_read_replica();
+
         if (empty($this->dboptions['dbhandlesoptions'])) {
             // ALTER USER and ALTER DATABASE are overridden by these settings.
             $options = ['-c client_encoding=utf8', '-c standard_conforming_strings=on'];
             // Select schema if specified, otherwise the first one wins.
             if (!empty($this->dboptions['dbschema'])) {
                 $options[] = "-c search_path=" . addcslashes($this->dboptions['dbschema'], "'\\");
+            }
+
+            if ($this->phpunitreuseplans) {
+                $options[] = '-c plan_cache_mode=force_generic_plan';
             }
 
             $connection .= " options='" . implode(' ', $options) . "'";
@@ -346,6 +379,12 @@ class pgsql_native_moodle_database extends moodle_database {
      */
     protected function query_start($sql, ?array $params, $type, $extrainfo=null) {
         $this->read_replica_query_start($sql, $params, $type, $extrainfo);
+        if (defined('PHPUNIT_TEST') && PHPUNIT_TEST && ($type === SQL_QUERY_STRUCTURE
+                || ($type === SQL_QUERY_UPDATE && preg_match('/^\s*(?:CREATE|ALTER|DROP|TRUNCATE|REINDEX|SET|RESET)\b/i', $sql))
+                || str_contains(strtolower($sql), 'set_config'))) {
+            self::$phpunitplanversion++;
+            $this->phpunitplantransactionchanged = $this->is_transaction_started();
+        }
         // pgsql driver tends to send debug to output, we do not need that.
         $this->last_error_reporting = error_reporting(0);
     }
@@ -917,7 +956,7 @@ class pgsql_native_moodle_database extends moodle_database {
         }
 
         $this->query_start($sql, $params, SQL_QUERY_UPDATE);
-        $result = pg_query_params($this->pgsql, $sql, $params);
+        $result = $this->phpunit_query_reusing_plan($sql, $params);
         $this->query_end($result);
 
         pg_free_result($result);
@@ -972,7 +1011,7 @@ class pgsql_native_moodle_database extends moodle_database {
 
         $this->query_start($sql, $params, SQL_QUERY_SELECT);
 
-        $result = pg_query_params($this->pgsql, $sql, $params);
+        $result = $this->phpunit_query_reusing_plan($sql, $params);
 
         $this->query_end($result);
         if ($usecursors) {
@@ -1041,6 +1080,84 @@ class pgsql_native_moodle_database extends moodle_database {
     }
 
     /**
+     * Reuse plans for frequently repeated statements in PHPUnit.
+     *
+     * Planning takes longer than executing most of these queries, and a few hundred statements account for most of
+     * the executions. Persistent and replica connections retain their existing path. Changes to the shape of a table
+     * discard the prepared statements, as could changing the session settings. Queries referring to registered temporary
+     * tables are not retained: their columns can change without changing the permanent-table schema version.
+     *
+     * @param string $sql Parameterised SQL.
+     * @param array $params Bound values.
+     * @return PgSql\Result|false
+     */
+    private function phpunit_query_reusing_plan(string $sql, array $params) {
+        if (!$this->phpunitreuseplans) {
+            return pg_query_params($this->pgsql, $sql, $params);
+        }
+        if (preg_match('/^\s*(?:DEALLOCATE(?:\s+PREPARE)?\s+(\S+)|DISCARD\s+(ALL))\s*$/i', $sql, $matches)) {
+            $result = pg_query_params($this->pgsql, $sql, $params);
+            if ($result) {
+                $name = strtolower($matches[1] ?: $matches[2]);
+                if ($name === 'all') {
+                    $this->phpunitpreparedqueries = [];
+                } else {
+                    $key = array_search(trim($name, '"'), $this->phpunitpreparedqueries, true);
+                    if ($key !== false) {
+                        unset($this->phpunitpreparedqueries[$key]);
+                    }
+                }
+            }
+            return $result;
+        }
+        if (stripos($sql, 'set_config') !== false) {
+            return pg_query_params($this->pgsql, $sql, $params);
+        }
+        foreach ($this->temptables->get_temptables() as $tablename) {
+            if (stripos($sql, $this->prefix . $tablename) !== false) {
+                return pg_query_params($this->pgsql, $sql, $params);
+            }
+        }
+        if ($this->phpunitpreparedversion !== self::$phpunitplanversion) {
+            if ($this->phpunitpreparedqueries) {
+                $names = implode('; DEALLOCATE ', $this->phpunitpreparedqueries);
+                $result = pg_query($this->pgsql, 'DEALLOCATE ' . $names);
+                if ($result === false) {
+                    return false;
+                }
+                pg_free_result($result);
+                $this->phpunitpreparedqueries = [];
+            }
+            $this->phpunitpreparedversion = self::$phpunitplanversion;
+        }
+        if (isset($this->phpunitpreparedqueries[$sql])) {
+            return pg_execute($this->pgsql, $this->phpunitpreparedqueries[$sql], $params);
+        }
+        if (count($this->phpunitpreparedqueries) >= 2048 || strlen($sql) > 8192
+                || !preg_match('/^\s*(?:SELECT|INSERT|UPDATE|DELETE|MERGE|WITH)\b/i', $sql)) {
+            return pg_query_params($this->pgsql, $sql, $params);
+        }
+        if (!isset($this->phpunitqueryuses[$sql])) {
+            if (count($this->phpunitqueryuses) >= 8192) {
+                unset($this->phpunitqueryuses[array_key_first($this->phpunitqueryuses)]);
+            }
+            $this->phpunitqueryuses[$sql] = 0;
+        }
+        if (++$this->phpunitqueryuses[$sql] < 10
+                || preg_match("/'\s*(?:now|today|tomorrow|yesterday)\s*'/i", $sql)) {
+            return pg_query_params($this->pgsql, $sql, $params);
+        }
+        $name = 'mdlphpu_' . ++$this->phpunitpreparedcounter;
+        $result = pg_prepare($this->pgsql, $name, $sql);
+        if ($result === false) {
+            return false;
+        }
+        pg_free_result($result);
+        $this->phpunitpreparedqueries[$sql] = $name;
+        return pg_execute($this->pgsql, $name, $params);
+    }
+
+    /**
      * A faster version of pg_field_type
      *
      * The pg_field_type function in the php postgres driver internally makes an sql call
@@ -1098,7 +1215,7 @@ class pgsql_native_moodle_database extends moodle_database {
 
         list($sql, $params, $type) = $this->fix_sql_params($sql, $params);
         $this->query_start($sql, $params, SQL_QUERY_SELECT);
-        $result = pg_query_params($this->pgsql, $sql, $params);
+        $result = $this->phpunit_query_reusing_plan($sql, $params);
         $this->query_end($result);
 
         // find out if there are any blobs
@@ -1141,7 +1258,7 @@ class pgsql_native_moodle_database extends moodle_database {
         list($sql, $params, $type) = $this->fix_sql_params($sql, $params);
 
         $this->query_start($sql, $params, SQL_QUERY_SELECT);
-        $result = pg_query_params($this->pgsql, $sql, $params);
+        $result = $this->phpunit_query_reusing_plan($sql, $params);
         $this->query_end($result);
 
         $return = pg_fetch_all_columns($result, 0);
@@ -1203,7 +1320,7 @@ class pgsql_native_moodle_database extends moodle_database {
 
         $sql = "INSERT INTO {$this->prefix}$table ($fields) VALUES($values) $returning";
         $this->query_start($sql, $params, SQL_QUERY_INSERT);
-        $result = pg_query_params($this->pgsql, $sql, $params);
+        $result = $this->phpunit_query_reusing_plan($sql, $params);
         $this->query_end($result);
 
         if ($returning !== "") {
@@ -1345,7 +1462,7 @@ class pgsql_native_moodle_database extends moodle_database {
 
         $sql = "INSERT INTO {$this->prefix}$table $fieldssql VALUES $valuessql";
         $this->query_start($sql, $params, SQL_QUERY_INSERT);
-        $result = pg_query_params($this->pgsql, $sql, $params);
+        $result = $this->phpunit_query_reusing_plan($sql, $params);
         $this->query_end($result);
         pg_free_result($result);
     }
@@ -1412,7 +1529,7 @@ class pgsql_native_moodle_database extends moodle_database {
         $sql = "UPDATE {$this->prefix}$table SET $sets WHERE id=\$".$i;
 
         $this->query_start($sql, $params, SQL_QUERY_UPDATE);
-        $result = pg_query_params($this->pgsql, $sql, $params);
+        $result = $this->phpunit_query_reusing_plan($sql, $params);
         $this->query_end($result);
 
         pg_free_result($result);
@@ -1485,7 +1602,7 @@ class pgsql_native_moodle_database extends moodle_database {
         $sql = "UPDATE {$this->prefix}$table SET $newfield $select";
 
         $this->query_start($sql, $params, SQL_QUERY_UPDATE);
-        $result = pg_query_params($this->pgsql, $sql, $params);
+        $result = $this->phpunit_query_reusing_plan($sql, $params);
         $this->query_end($result);
 
         pg_free_result($result);
@@ -1511,7 +1628,7 @@ class pgsql_native_moodle_database extends moodle_database {
         list($sql, $params, $type) = $this->fix_sql_params($sql, $params);
 
         $this->query_start($sql, $params, SQL_QUERY_UPDATE);
-        $result = pg_query_params($this->pgsql, $sql, $params);
+        $result = $this->phpunit_query_reusing_plan($sql, $params);
         $this->query_end($result);
 
         pg_free_result($result);
@@ -1743,6 +1860,10 @@ class pgsql_native_moodle_database extends moodle_database {
         $this->query_end($result);
 
         pg_free_result($result);
+        if ($this->phpunitplantransactionchanged) {
+            self::$phpunitplanversion++;
+            $this->phpunitplantransactionchanged = false;
+        }
     }
 
     /**
@@ -1758,6 +1879,10 @@ class pgsql_native_moodle_database extends moodle_database {
         $this->query_end($result);
 
         pg_free_result($result);
+        if ($this->phpunitplantransactionchanged) {
+            self::$phpunitplanversion++;
+            $this->phpunitplantransactionchanged = false;
+        }
     }
 
     /**
