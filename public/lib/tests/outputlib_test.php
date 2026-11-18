@@ -35,20 +35,22 @@ final class outputlib_test extends \advanced_testcase {
         require_once("{$CFG->libdir}/outputlib.php");
 
         $themerevision = theme_get_revision();
-        $subrevision = theme_get_sub_revision_for_theme('boost');
-        $theme = \theme_config::load('boost');
+        $subrevision = theme_get_sub_revision_for_theme('child');
+        $CFG->themedir = __DIR__ . '/fixtures/themes';
+        $theme = \theme_config::load('child');
+        $theme->editor_scss = ['editor'];
 
         $built = theme_build_editor_css_for_themes([$theme], ['ltr']);
 
-        $this->assertSame(['boost'], array_keys($built));
-        $this->assertSame(['ltr'], array_keys($built['boost']));
-        $this->assertNotEmpty($built['boost']['ltr']);
+        $this->assertSame(['child'], array_keys($built));
+        $this->assertSame(['ltr'], array_keys($built['child']));
+        $this->assertStringContainsString('.editor-fixture-content', $built['child']['ltr']);
         $this->assertSame($themerevision, theme_get_revision());
-        $this->assertSame($subrevision, theme_get_sub_revision_for_theme('boost'));
+        $this->assertSame($subrevision, theme_get_sub_revision_for_theme('child'));
 
         $theme->force_svg_use(true);
         $theme->set_rtl_mode(false);
-        $this->assertSame($built['boost']['ltr'], $theme->get_editor_css_cached_content());
+        $this->assertSame($built['child']['ltr'], $theme->get_editor_css_cached_content());
 
         // The other direction was not built.
         $theme->set_rtl_mode(true);
@@ -64,10 +66,12 @@ final class outputlib_test extends \advanced_testcase {
         $this->resetAfterTest();
         require_once("{$CFG->libdir}/outputlib.php");
 
-        $theme = \theme_config::load('boost');
+        $CFG->themedir = __DIR__ . '/fixtures/themes';
+        $theme = \theme_config::load('child');
+        $theme->editor_scss = ['editor'];
         $built = theme_build_editor_css_for_themes([$theme], ['ltr'], false);
 
-        $this->assertNotEmpty($built['boost']['ltr']);
+        $this->assertStringContainsString('.editor-fixture-content', $built['child']['ltr']);
         $theme->set_rtl_mode(false);
         $this->assertFalse($theme->get_editor_css_cached_content());
     }
