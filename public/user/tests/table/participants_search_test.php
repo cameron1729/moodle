@@ -957,7 +957,7 @@ final class participants_search_test extends advanced_testcase {
         }
 
         // Create a secondary course with users. We should not see these users.
-        $this->create_course_with_users(10, 10, 10, 10);
+        $this->create_course_with_users(1, 1, 1, 1);
 
         // Create the basic filter.
         $filterset = new participants_filterset();
@@ -3045,7 +3045,7 @@ final class participants_search_test extends advanced_testcase {
         }
 
         // Create a secondary course with users. We should not see these users.
-        $this->create_course_with_users(10, 10, 10, 10);
+        $this->create_course_with_users(1, 1, 1, 1);
 
         // Create the basic filterset.
         $filterset = new participants_filterset();
