@@ -46,13 +46,13 @@ final class token_revoker_test extends \advanced_testcase {
     private const string OTHER_CLIENT = 'other-client';
 
     /**
-     * Issue an access token to a client, returning the signed JWT the client would receive.
+     * Store an access token for a client.
      *
      * @param string $clientidentifier The client to issue it to.
      * @param string $identifier The identifier to store it under.
-     * @return string The serialised access token.
+     * @return int The user ID associated with the access token.
      */
-    private function issue_access_token(string $clientidentifier, string $identifier): string {
+    private function store_access_token(string $clientidentifier, string $identifier): int {
         global $DB;
 
         $userid = $this->getDataGenerator()->create_user()->id;
@@ -67,17 +67,16 @@ final class token_revoker_test extends \advanced_testcase {
             'timecreated' => time(),
         ]);
 
-        return $this->serialise_access_token($clientidentifier, $identifier, $userid);
+        return $userid;
     }
 
     /**
-     * Issue a refresh token alongside an access token, returning the value the client would receive.
+     * Store a refresh token alongside an access token.
      *
      * @param string $identifier The identifier to store it under.
      * @param string $accesstokenidentifier The access token it is issued alongside.
-     * @return string The serialised refresh token.
      */
-    private function issue_refresh_token(string $identifier, string $accesstokenidentifier): string {
+    private function store_refresh_token(string $identifier, string $accesstokenidentifier): void {
         global $DB;
 
         $DB->insert_record('oauth2_server_client_refresh_tokens', (object) [
@@ -87,18 +86,15 @@ final class token_revoker_test extends \advanced_testcase {
             'revoked' => refresh_token_entity::REVOKED_NO,
             'timecreated' => time(),
         ]);
-
-        return $this->encrypt_credential_payload(['refresh_token_id' => $identifier]);
     }
 
     /**
-     * Issue an authorisation code to a client, returning the value the client would receive.
+     * Store an authorisation code for a client.
      *
      * @param string $clientidentifier The client to issue it to.
      * @param string $identifier The identifier to store it under.
-     * @return string The serialised authorisation code.
      */
-    private function issue_auth_code(string $clientidentifier, string $identifier): string {
+    private function store_auth_code(string $clientidentifier, string $identifier): void {
         global $DB;
 
         $DB->insert_record('oauth2_server_client_auth_codes', (object) [
@@ -111,8 +107,6 @@ final class token_revoker_test extends \advanced_testcase {
             'revoked' => auth_code_entity::REVOKED_NO,
             'timecreated' => time(),
         ]);
-
-        return $this->encrypt_credential_payload(['auth_code_id' => $identifier]);
     }
 
     /**
@@ -129,26 +123,32 @@ final class token_revoker_test extends \advanced_testcase {
     }
 
     /**
-     * Issue one of each credential to both clients and return the revoker.
+     * Store one of each credential for both clients and serialise the one this test submits.
      *
-     * @return array{0: token_revoker, 1: array<string, string>} The revoker, and the serialised
-     *      credentials keyed by the identifier they are stored under.
+     * @param string|null $identifier The credential to serialise, if any.
+     * @return array{token_revoker, ?string} The revoker and the requested credential.
      */
-    private function get_revoker(): array {
+    private function get_revoker(?string $identifier = null): array {
         $this->resetAfterTest();
 
-        $serialised = [];
-
+        $token = null;
         foreach ([self::CLIENT, self::OTHER_CLIENT] as $client) {
-            $serialised["accesstoken-{$client}"] = $this->issue_access_token($client, "accesstoken-{$client}");
-            $serialised["refreshtoken-{$client}"] = $this->issue_refresh_token(
-                "refreshtoken-{$client}",
-                "accesstoken-{$client}",
-            );
-            $serialised["authcode-{$client}"] = $this->issue_auth_code($client, "authcode-{$client}");
+            $accessid = "accesstoken-{$client}";
+            $refreshid = "refreshtoken-{$client}";
+            $authcodeid = "authcode-{$client}";
+            $userid = $this->store_access_token($client, $accessid);
+            $this->store_refresh_token($refreshid, $accessid);
+            $this->store_auth_code($client, $authcodeid);
+
+            $token = match ($identifier) {
+                $accessid => $this->serialise_access_token($client, $accessid, $userid),
+                $refreshid => $this->encrypt_credential_payload(['refresh_token_id' => $refreshid]),
+                $authcodeid => $this->encrypt_credential_payload(['auth_code_id' => $authcodeid]),
+                default => $token,
+            };
         }
 
-        return [\core\di::get(token_revoker::class), $serialised];
+        return [\core\di::get(token_revoker::class), $token];
     }
 
     /**
@@ -168,10 +168,10 @@ final class token_revoker_test extends \advanced_testcase {
      * @return void
      */
     public function test_revoke_serialised_access_token(): void {
-        [$revoker, $serialised] = $this->get_revoker();
+        [$revoker, $token] = $this->get_revoker('accesstoken-' . self::CLIENT);
 
         $revoker->revoke(
-            token: $serialised['accesstoken-' . self::CLIENT],
+            token: $token,
             clientidentifier: self::CLIENT,
             hint: token_revoker::HINT_ACCESS_TOKEN,
         );
@@ -206,10 +206,10 @@ final class token_revoker_test extends \advanced_testcase {
      * @return void
      */
     public function test_revoke_serialised_auth_code(): void {
-        [$revoker, $serialised] = $this->get_revoker();
+        [$revoker, $token] = $this->get_revoker('authcode-' . self::CLIENT);
 
         $revoker->revoke(
-            token: $serialised['authcode-' . self::CLIENT],
+            token: $token,
             clientidentifier: self::CLIENT,
             hint: token_revoker::HINT_AUTH_CODE,
         );
@@ -226,9 +226,9 @@ final class token_revoker_test extends \advanced_testcase {
      * @return void
      */
     public function test_revoke_auth_code_does_not_cascade(): void {
-        [$revoker, $serialised] = $this->get_revoker();
+        [$revoker, $token] = $this->get_revoker('authcode-' . self::CLIENT);
 
-        $revoker->revoke(token: $serialised['authcode-' . self::CLIENT], clientidentifier: self::CLIENT);
+        $revoker->revoke(token: $token, clientidentifier: self::CLIENT);
 
         $this->assertEquals(
             access_token_entity::REVOKED_NO,
@@ -246,10 +246,10 @@ final class token_revoker_test extends \advanced_testcase {
      * @return void
      */
     public function test_revoke_serialised_refresh_token_cascades_to_access_token(): void {
-        [$revoker, $serialised] = $this->get_revoker();
+        [$revoker, $token] = $this->get_revoker('refreshtoken-' . self::CLIENT);
 
         $revoker->revoke(
-            token: $serialised['refreshtoken-' . self::CLIENT],
+            token: $token,
             clientidentifier: self::CLIENT,
             hint: token_revoker::HINT_REFRESH_TOKEN,
         );
@@ -270,9 +270,9 @@ final class token_revoker_test extends \advanced_testcase {
      * @return void
      */
     public function test_revoke_refresh_token_does_not_affect_other_clients(): void {
-        [$revoker, $serialised] = $this->get_revoker();
+        [$revoker, $token] = $this->get_revoker('refreshtoken-' . self::CLIENT);
 
-        $revoker->revoke(token: $serialised['refreshtoken-' . self::CLIENT], clientidentifier: self::CLIENT);
+        $revoker->revoke(token: $token, clientidentifier: self::CLIENT);
 
         $this->assertEquals(
             refresh_token_entity::REVOKED_NO,
@@ -290,12 +290,12 @@ final class token_revoker_test extends \advanced_testcase {
      * @return void
      */
     public function test_revoked_access_token_fails_the_validation_check(): void {
-        [$revoker, $serialised] = $this->get_revoker();
+        [$revoker, $token] = $this->get_revoker('accesstoken-' . self::CLIENT);
         $repository = \core\di::get(access_token_repository::class);
 
         $this->assertFalse($repository->isAccessTokenRevoked('accesstoken-' . self::CLIENT));
 
-        $revoker->revoke(token: $serialised['accesstoken-' . self::CLIENT], clientidentifier: self::CLIENT);
+        $revoker->revoke(token: $token, clientidentifier: self::CLIENT);
 
         $this->assertTrue($repository->isAccessTokenRevoked('accesstoken-' . self::CLIENT));
     }
@@ -306,11 +306,11 @@ final class token_revoker_test extends \advanced_testcase {
      * @return void
      */
     public function test_cascaded_revocation_fails_the_validation_check(): void {
-        [$revoker, $serialised] = $this->get_revoker();
+        [$revoker, $token] = $this->get_revoker('refreshtoken-' . self::CLIENT);
         $accesstokens = \core\di::get(access_token_repository::class);
         $refreshtokens = \core\di::get(refresh_token_repository::class);
 
-        $revoker->revoke(token: $serialised['refreshtoken-' . self::CLIENT], clientidentifier: self::CLIENT);
+        $revoker->revoke(token: $token, clientidentifier: self::CLIENT);
 
         $this->assertTrue($refreshtokens->isRefreshTokenRevoked('refreshtoken-' . self::CLIENT));
         $this->assertTrue($accesstokens->isAccessTokenRevoked('accesstoken-' . self::CLIENT));
@@ -386,10 +386,10 @@ final class token_revoker_test extends \advanced_testcase {
      * @return void
      */
     public function test_revoke_already_revoked_token_is_silent(): void {
-        [$revoker, $serialised] = $this->get_revoker();
+        [$revoker, $token] = $this->get_revoker('accesstoken-' . self::CLIENT);
 
-        $revoker->revoke(token: $serialised['accesstoken-' . self::CLIENT], clientidentifier: self::CLIENT);
-        $revoker->revoke(token: $serialised['accesstoken-' . self::CLIENT], clientidentifier: self::CLIENT);
+        $revoker->revoke(token: $token, clientidentifier: self::CLIENT);
+        $revoker->revoke(token: $token, clientidentifier: self::CLIENT);
 
         $this->assertEquals(
             access_token_entity::REVOKED_YES,
@@ -436,10 +436,10 @@ final class token_revoker_test extends \advanced_testcase {
         string $table,
         int $unrevoked,
     ): void {
-        [$revoker, $serialised] = $this->get_revoker();
+        [$revoker, $token] = $this->get_revoker($prefix . self::OTHER_CLIENT);
 
         $revoker->revoke(
-            token: $serialised[$prefix . self::OTHER_CLIENT],
+            token: $token,
             clientidentifier: self::CLIENT,
         );
 
@@ -502,10 +502,10 @@ final class token_revoker_test extends \advanced_testcase {
         ?string $hint,
         int $revoked,
     ): void {
-        [$revoker, $serialised] = $this->get_revoker();
+        [$revoker, $token] = $this->get_revoker($prefix . self::CLIENT);
 
         $revoker->revoke(
-            token: $serialised[$prefix . self::CLIENT],
+            token: $token,
             clientidentifier: self::CLIENT,
             hint: $hint,
         );
