@@ -28,18 +28,6 @@ use core_user;
  */
 final class renderable_test extends \advanced_testcase {
     /**
-     * @var int The course with separate groups.
-     */
-    const COURSE_SEPARATE_GROUP = 0;
-    /**
-     * @var int The course with separate groups.
-     */
-    const COURSE_VISIBLE_GROUP = 1;
-    /**
-     * @var int The course with separate groups.
-     */
-    const COURSE_NO_GROUP = 2;
-    /**
      * @var array The setup of users.
      */
     const SETUP_USER_DEFS = [
@@ -68,14 +56,8 @@ final class renderable_test extends \advanced_testcase {
      * @var array|\stdClass all users indexed by username.
      */
     private $users = [];
-    /**
-     * @var array The groups by courses (array of array).
-     */
-    private $groupsbycourse = [];
-    /**
-     * @var array The courses.
-     */
-    private $courses;
+    /** @var array The groups in the course. */
+    private $groups = [];
 
     /**
      * Get the data provider for test_get_user_list().
@@ -85,7 +67,7 @@ final class renderable_test extends \advanced_testcase {
     public static function get_user_visibility_list_provider(): array {
         return [
             'separategroups: student 0' => [
-                self::COURSE_SEPARATE_GROUP,
+                SEPARATEGROUPS,
                 'student0',
                 // All users in group 0.
                 [
@@ -95,7 +77,7 @@ final class renderable_test extends \advanced_testcase {
                 ],
             ],
             'separategroups: student 1' => [
-                self::COURSE_SEPARATE_GROUP,
+                SEPARATEGROUPS,
                 'student1',
                 // All users in group1.
                 [
@@ -105,7 +87,7 @@ final class renderable_test extends \advanced_testcase {
                 ],
             ],
             'separategroups: student 2' => [
-                self::COURSE_SEPARATE_GROUP,
+                SEPARATEGROUPS,
                 'student2',
                 // All users in group0 and group1.
                 [
@@ -115,7 +97,7 @@ final class renderable_test extends \advanced_testcase {
                 ],
             ],
             'separategroups: student3' => [
-                self::COURSE_SEPARATE_GROUP,
+                SEPARATEGROUPS,
                 'student3',
                 // Student 3 is not in any group so should only see user without a group.
                 [
@@ -124,7 +106,7 @@ final class renderable_test extends \advanced_testcase {
                 ],
             ],
             'separategroups: editing teacher 0' => [
-                self::COURSE_SEPARATE_GROUP,
+                SEPARATEGROUPS,
                 'editingteacher0',
                 // All users including student 3 as we can see all users (event the one not in a group).
                 [
@@ -134,7 +116,7 @@ final class renderable_test extends \advanced_testcase {
                 ],
             ],
             'separategroups: teacher 0' => [
-                self::COURSE_SEPARATE_GROUP,
+                SEPARATEGROUPS,
                 'teacher0',
                 // All users in group 0.
                 [
@@ -144,7 +126,7 @@ final class renderable_test extends \advanced_testcase {
                 ],
             ],
             'separategroups: teacher 2' => [
-                self::COURSE_SEPARATE_GROUP,
+                SEPARATEGROUPS,
                 'teacher2',
                 // All users in group0 and group1.
                 [
@@ -154,7 +136,7 @@ final class renderable_test extends \advanced_testcase {
                 ],
             ],
             'separategroups: teacher 3' => [
-                self::COURSE_SEPARATE_GROUP,
+                SEPARATEGROUPS,
                 'teacher3',
                 // Teacher 3 is not in any group so should only see user without a group.
                 [
@@ -163,7 +145,7 @@ final class renderable_test extends \advanced_testcase {
                 ],
             ],
             'separategroups: teacher 2 with group set to group 1' => [
-                self::COURSE_SEPARATE_GROUP,
+                SEPARATEGROUPS,
                 'teacher2',
                 // All users in group1.
                 [
@@ -174,7 +156,7 @@ final class renderable_test extends \advanced_testcase {
                 'group1',
             ],
             'visiblegroup: editing teacher' => [
-                self::COURSE_VISIBLE_GROUP,
+                VISIBLEGROUPS,
                 'editingteacher0',
                 // All users.
                 [
@@ -184,7 +166,7 @@ final class renderable_test extends \advanced_testcase {
                 ],
             ],
             'visiblegroup: student' => [
-                self::COURSE_VISIBLE_GROUP,
+                VISIBLEGROUPS,
                 'student0',
                 // All users.
                 [
@@ -194,7 +176,7 @@ final class renderable_test extends \advanced_testcase {
                 ],
             ],
             'visiblegroup: teacher 0' => [
-                self::COURSE_VISIBLE_GROUP,
+                VISIBLEGROUPS,
                 'teacher2',
                 // All users.
                 [
@@ -204,7 +186,7 @@ final class renderable_test extends \advanced_testcase {
                 ],
             ],
             'visiblegroup: editing teacher 0' => [
-                self::COURSE_VISIBLE_GROUP,
+                VISIBLEGROUPS,
                 'editingteacher0',
                 // All users.
                 [
@@ -214,7 +196,7 @@ final class renderable_test extends \advanced_testcase {
                 ],
             ],
             'visiblegroup: teacher 2 with group set to group 1' => [
-                self::COURSE_VISIBLE_GROUP,
+                VISIBLEGROUPS,
                 'teacher2',
                 // All users in group1.
                 [
@@ -235,82 +217,71 @@ final class renderable_test extends \advanced_testcase {
     public static function get_group_list_provider(): array {
         return [
             // The student sees his own group only.
-            'separategroup: student in one group' => [self::COURSE_SEPARATE_GROUP, 'student0', 1],
-            'separategroup: student in two groups' => [self::COURSE_SEPARATE_GROUP, 'student2', 2],
+            'separategroup: student in one group' => [SEPARATEGROUPS, 'student0', 1],
+            'separategroup: student in two groups' => [SEPARATEGROUPS, 'student2', 2],
             // While the teacher is not allowed to see all groups.
-            'separategroup: teacher in one group' => [self::COURSE_SEPARATE_GROUP, 'teacher0', 1],
-            'separategroup: teacher in two groups' => [self::COURSE_SEPARATE_GROUP, 'teacher2', 2],
+            'separategroup: teacher in one group' => [SEPARATEGROUPS, 'teacher0', 1],
+            'separategroup: teacher in two groups' => [SEPARATEGROUPS, 'teacher2', 2],
             // But editing teacher should see all.
-            'separategroup: editingteacher' => [self::COURSE_SEPARATE_GROUP, 'editingteacher0', 2],
+            'separategroup: editingteacher' => [SEPARATEGROUPS, 'editingteacher0', 2],
             // The student sees all groups.
-            'visiblegroup: student in one group' => [self::COURSE_VISIBLE_GROUP, 'student0', 2],
+            'visiblegroup: student in one group' => [VISIBLEGROUPS, 'student0', 2],
             // Same for teacher.
-            'visiblegroup: teacher in one group' => [self::COURSE_VISIBLE_GROUP, 'teacher0', 2],
+            'visiblegroup: teacher in one group' => [VISIBLEGROUPS, 'teacher0', 2],
             // And editing teacher.
-            'visiblegroup: editingteacher' => [self::COURSE_VISIBLE_GROUP, 'editingteacher0', 2],
+            'visiblegroup: editingteacher' => [VISIBLEGROUPS, 'editingteacher0', 2],
             // No group.
-            'nogroups: student in one group' => [self::COURSE_NO_GROUP, 'student0', 0],
+            'nogroups: student in one group' => [NOGROUPS, 'student0', 0],
             // Same for teacher.
-            'nogroups: teacher in one group' => [self::COURSE_NO_GROUP, 'teacher0', 0],
+            'nogroups: teacher in one group' => [NOGROUPS, 'teacher0', 0],
             // And editing teacher.
-            'nogroups: editingteacher' => [self::COURSE_NO_GROUP, 'editingteacher0', 0],
+            'nogroups: editingteacher' => [NOGROUPS, 'editingteacher0', 0],
         ];
     }
 
     /**
-     * Set up a course with two groups, three students being each in one of the groups,
-     * two teachers each in either group while the second teacher is also member of the other group.
+     * Create the course and memberships for a visibility check.
      *
-     * @return void
-     * @throws \coding_exception
+     * @param int $groupmode
+     * @param string|null $onlyuser Create only this user when checking the group list.
+     * @return \stdClass
      */
-    public function setUp(): void {
-        parent::setUp();
-        $this->resetAfterTest();
-        $this->courses[self::COURSE_SEPARATE_GROUP] = $this->getDataGenerator()->create_course(['groupmode' => SEPARATEGROUPS]);
-        $this->courses[self::COURSE_VISIBLE_GROUP] = $this->getDataGenerator()->create_course(['groupmode' => VISIBLEGROUPS]);
-        $this->courses[self::COURSE_NO_GROUP] = $this->getDataGenerator()->create_course();
-
-        foreach ($this->courses as $coursetype => $course) {
-            if ($coursetype == self::COURSE_NO_GROUP) {
-                continue;
+    private function create_group_course(int $groupmode, ?string $onlyuser = null): \stdClass {
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['groupmode' => $groupmode]);
+        if ($groupmode != NOGROUPS) {
+            foreach (['group0', 'group1'] as $name) {
+                $this->groups[$name] = $generator->create_group(['courseid' => $course->id, 'name' => $name]);
             }
-            $this->groupsbycourse[$coursetype] = [];
-            $this->groupsbycourse[$coursetype]['group0'] =
-                $this->getDataGenerator()->create_group(['courseid' => $course->id, 'name' => 'group0']);
-            $this->groupsbycourse[$coursetype]['group1'] =
-                $this->getDataGenerator()->create_group(['courseid' => $course->id, 'name' => 'group1']);
         }
 
         foreach (self::SETUP_USER_DEFS as $role => $userdefs) {
             foreach ($userdefs as $username => $groups) {
-                $user = $this->getDataGenerator()->create_user(
-                    [
-                        'username' => $username,
-                        'firstname' => "FN{$role}{$username}",
-                        'lastname' => "LN{$role}{$username}",
-                    ]);
-                foreach ($this->courses as $coursetype => $course) {
-                    $this->getDataGenerator()->enrol_user($user->id, $course->id, $role);
-                    foreach ($groups as $groupname) {
-                        if ($coursetype == self::COURSE_NO_GROUP) {
-                            continue;
-                        }
-                        $this->getDataGenerator()->create_group_member([
-                            'groupid' => $this->groupsbycourse[$coursetype][$groupname]->id,
-                            'userid' => $user->id,
-                        ]);
+                if ($onlyuser !== null && $username !== $onlyuser) {
+                    continue;
+                }
+                $user = $generator->create_user([
+                    'username' => $username,
+                    'firstname' => "FN{$role}{$username}",
+                    'lastname' => "LN{$role}{$username}",
+                ]);
+                $generator->enrol_user($user->id, $course->id, $role);
+                foreach ($groups as $name) {
+                    if (isset($this->groups[$name])) {
+                        $generator->create_group_member(['groupid' => $this->groups[$name]->id, 'userid' => $user->id]);
                     }
                 }
                 $this->users[$username] = $user;
             }
         }
+
+        return $course;
     }
 
     /**
      * Test report_log_renderable::get_user_list().
      *
-     * @param int $courseindex
+     * @param int $groupmode
      * @param string $username
      * @param array $expectedusers
      * @param string|null $groupname
@@ -318,17 +289,18 @@ final class renderable_test extends \advanced_testcase {
      * @dataProvider get_user_visibility_list_provider
      * @return void
      */
-    public function test_get_user_list(int $courseindex, string $username, array $expectedusers,
+    public function test_get_user_list(int $groupmode, string $username, array $expectedusers,
         ?string $groupname = null): void {
         global $PAGE, $CFG;
-        $currentcourse = $this->courses[$courseindex];
+        $this->resetAfterTest();
+        $currentcourse = $this->create_group_course($groupmode);
         $PAGE->set_url('/report/log/index.php?id=' . $currentcourse->id);
         // Fetch all users of group 1 and the guest user.
         $currentuser = $this->users[$username];
         $this->setUser($currentuser->id);
         $groupid = 0;
         if ($groupname) {
-            $groupid = $this->groupsbycourse[$courseindex][$groupname]->id;
+            $groupid = $this->groups[$groupname]->id;
         }
         $renderable = new \report_log_renderable(
             "", (int) $currentcourse->id, $currentuser->id, 0, '', $groupid);
@@ -372,11 +344,15 @@ final class renderable_test extends \advanced_testcase {
      * @dataProvider get_group_list_provider
      * @return void
      */
-    public function test_get_group_list($courseindex, $username, $expectedcount): void {
+    public function test_get_group_list($groupmode, $username, $expectedcount): void {
         global $PAGE;
-        $PAGE->set_url('/report/log/index.php?id=' . $this->courses[$courseindex]->id);
+        $this->resetAfterTest();
+        $course = $this->create_group_course($groupmode, $username);
+        $othergroup = $this->getDataGenerator()->create_group(['courseid' => SITEID]);
+        groups_add_member($othergroup, $this->users[$username]);
+        $PAGE->set_url('/report/log/index.php?id=' . $course->id);
         $this->setUser($this->users[$username]->id);
-        $renderable = new \report_log_renderable("", (int) $this->courses[$courseindex]->id, $this->users[$username]->id);
+        $renderable = new \report_log_renderable("", (int) $course->id, $this->users[$username]->id);
         $groups = $renderable->get_group_list();
         $this->assertCount($expectedcount, $groups);
     }
@@ -384,7 +360,7 @@ final class renderable_test extends \advanced_testcase {
     /**
      * Test table_log
      *
-     * @param int $courseindex
+     * @param int $groupmode
      * @param string $username
      * @param array $expectedusers
      * @param string|null $groupname
@@ -392,8 +368,10 @@ final class renderable_test extends \advanced_testcase {
      * @dataProvider get_user_visibility_list_provider
      * @return void
      */
-    public function test_get_table_logs(int $courseindex, string $username, array $expectedusers, ?string $groupname = null): void {
+    public function test_get_table_logs(int $groupmode, string $username, array $expectedusers, ?string $groupname = null): void {
         global $DB, $PAGE;
+        $this->resetAfterTest();
+        $course = $this->create_group_course($groupmode);
         // Configure log store.
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
         $manager = get_log_manager(true);
@@ -401,26 +379,26 @@ final class renderable_test extends \advanced_testcase {
         $store = $stores['logstore_standard'];
         $DB->delete_records('logstore_standard_log');
 
-        // Write fixtures directly so the test can reset by rollback.
-        foreach ($this->courses as $course) {
-            foreach ($this->users as $user) {
-                $eventdata = [
-                    'context' => context_course::instance($course->id),
-                    'userid' => $user->id,
-                ];
-                $event = \core\event\course_viewed::create($eventdata);
-                $store->write($event);
-            }
+        // Include the viewer's log from another course to exercise the course filter.
+        $store->write(\core\event\course_viewed::create([
+            'context' => context_course::instance(SITEID),
+            'userid' => $this->users[$username]->id,
+        ]));
+        foreach ($this->users as $user) {
+            $store->write(\core\event\course_viewed::create([
+                'context' => context_course::instance($course->id),
+                'userid' => $user->id,
+            ]));
         }
         // Build the report.
         $currentuser = $this->users[$username];
         $this->setUser($currentuser->id);
         $groupid = 0;
         if ($groupname) {
-            $groupid = $this->groupsbycourse[$courseindex][$groupname]->id;
+            $groupid = $this->groups[$groupname]->id;
         }
-        $PAGE->set_url('/report/log/index.php?id=' . $this->courses[$courseindex]->id);
-        $renderable = new \report_log_renderable("", (int) $this->courses[$courseindex]->id, 0, 0, '', $groupid);
+        $PAGE->set_url('/report/log/index.php?id=' . $course->id);
+        $renderable = new \report_log_renderable("", (int) $course->id, 0, 0, '', $groupid);
         $renderable->setup_table();
         $table = $renderable->tablelog;
         $store->flush();
@@ -446,6 +424,7 @@ final class renderable_test extends \advanced_testcase {
      */
     public function test_get_deleted_course_logs(): void {
         global $DB, $PAGE;
+        $this->resetAfterTest();
 
         // Configure log store and user.
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
@@ -455,7 +434,11 @@ final class renderable_test extends \advanced_testcase {
         $this->setUser(get_admin());
 
         // Set and delete course.
-        $course = reset($this->courses);
+        $store->write(\core\event\course_viewed::create([
+            'context' => context_course::instance(SITEID),
+            'userid' => get_admin()->id,
+        ]));
+        $course = $this->getDataGenerator()->create_course();
         $deletedcourseid = $course->id;
         $sink = $this->redirectEvents();
         delete_course($course, false);
