@@ -91,6 +91,6 @@ abstract class upcoming_periodic extends periodic implements after_now {
         }
 
         // This analysable has not yet been analysed, the start is therefore now.
-        return time();
+        return \core\di::get(\core\clock::class)->time();
     }
 }
