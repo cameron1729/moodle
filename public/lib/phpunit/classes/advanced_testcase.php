@@ -98,8 +98,7 @@ abstract class advanced_testcase extends base_testcase {
                 $DB->force_transaction_rollback();
                 if ($DB->get_dbfamily() === 'postgres') {
                     phpunit_util::reset_all_database_sequences(transactional: false);
-                    // Rolled-back DDL may have left cached metadata, including for newly created tables.
-                    $DB->reset_caches();
+                    $DB->phpunit_reset_caches_after_rollback();
                 } else {
                     phpunit_util::reset_all_database_sequences();
                 }
