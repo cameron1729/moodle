@@ -66,15 +66,14 @@ final class lock_test extends \advanced_testcase {
             $this->assertNotEmpty($lock1, 'Get a lock');
 
             if ($lockfactory->supports_timeout()) {
-                // Attempt to obtain a lock within a 2 sec timeout.
+                // Attempt to obtain the held lock with a one-second timeout.
                 $durationlock2 = -microtime(true);
-                $lock2 = $lockfactory->get_lock('abc', 2);
+                $lock2 = $lockfactory->get_lock('abc', 1);
                 $durationlock2 += microtime(true);
 
                 if (!$lock2) { // If the lock was not obtained.
                     $this->assertFalse($lock2, 'Cannot get a stacked lock');
-                    // This should timeout after 2 seconds.
-                    $this->assertTrue($durationlock2 < 2.5, 'Lock should timeout after no more than 2 seconds');
+                    $this->assertLessThan(1.5, $durationlock2, 'Lock exceeded the one-second timeout and its tolerance');
                 } else {
                     $this->assertNotEmpty($lock2, 'Get a stacked lock');
                     $this->assertTrue($lock2->release(), 'Release a stacked lock');
