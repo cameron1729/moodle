@@ -228,6 +228,7 @@ final class model_test extends \advanced_testcase {
 
     public function test_unique_id(): void {
         global $DB;
+        $clock = $this->mock_clock_with_frozen($this->modelobj->version);
         $originaluniqueid = $this->model->get_unique_id();
 
         // Same id across instances.
@@ -252,14 +253,14 @@ final class model_test extends \advanced_testcase {
         $this->model->mark_as_trained();
         $this->assertEquals($originaluniqueid, $this->model->get_unique_id());
 
-        // Wait for the current timestamp to change.
-        $this->waitForSecond();
+        // Advance the clock to give the changed model a new version.
+        $clock->bump();
         $this->model->enable('\core\analytics\time_splitting\deciles');
         $this->assertNotEquals($originaluniqueid, $this->model->get_unique_id());
         $uniqueid = $this->model->get_unique_id();
 
-        // Wait for the current timestamp to change.
-        $this->waitForSecond();
+        // Advance the clock to give the changed model a new version.
+        $clock->bump();
         $this->model->enable('\core\analytics\time_splitting\quarters');
         $this->assertNotEquals($originaluniqueid, $this->model->get_unique_id());
         $this->assertNotEquals($uniqueid, $this->model->get_unique_id());
