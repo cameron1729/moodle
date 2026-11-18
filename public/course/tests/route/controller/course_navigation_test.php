@@ -1590,7 +1590,7 @@ final class course_navigation_test extends route_testcase {
             $cms[$cmdef['name']] = $this->create_module_or_subsection(
                 courseid: $course->id,
                 key: $cmdef['name'],
-                type: $cmdef['type'] ?? 'assign',
+                type: $cmdef['type'] ?? 'page',
                 options: $cmdef['options'] ?? [],
             );
             // Mark the subsection as hidden, to change the visibility later, once all the course modules are created.
