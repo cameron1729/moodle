@@ -590,15 +590,18 @@ function file_is_draft_area_limit_reached($draftitemid, $areamaxbytes, $newfiles
 function file_is_draft_areas_limit_reached(int $userid): bool {
     global $CFG;
 
+    $clock = \core\di::get(\core\clock::class);
+
     $capacity = $CFG->draft_area_bucket_capacity ?? DRAFT_AREA_BUCKET_CAPACITY;
     $leak = $CFG->draft_area_bucket_leak ?? DRAFT_AREA_BUCKET_LEAK;
 
-    $since = time() - floor($capacity / $leak); // The items that were in the bucket before this time are already leaked by now.
-                                                // We are going to be a bit generous to the user when using the leaky bucket
-                                                // algorithm below. We are going to assume that the bucket is empty at $since.
-                                                // We have to do an assumption here unless we really want to get ALL user's draft
-                                                // items without any limit and put all of them in the leaking bucket.
-                                                // I decided to favour performance over accuracy here.
+    // The items that were in the bucket before this time are already leaked by now.
+    // We are going to be a bit generous to the user when using the leaky bucket
+    // algorithm below. We are going to assume that the bucket is empty at $since.
+    // We have to do an assumption here unless we really want to get ALL user's draft
+    // items without any limit and put all of them in the leaking bucket.
+    // I decided to favour performance over accuracy here.
+    $since = $clock->time() - floor($capacity / $leak);
 
     $fs = get_file_storage();
     $items = $fs->get_user_draft_items($userid, $since);
@@ -622,7 +625,7 @@ function file_is_draft_areas_limit_reached(int $userid): bool {
     }
 
     // Recalculate the bucket's content based on the leakage until now.
-    $now = time();
+    $now = $clock->time();
     while (!empty($bucket) && ($now >= $bucket[0])) {
         array_shift($bucket);
     }

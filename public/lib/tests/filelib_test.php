@@ -1991,14 +1991,16 @@ EOF;
      * Test file_is_draft_areas_limit_reached
      */
     public function test_file_is_draft_areas_limit_reached(): void {
-        global $CFG;
+        global $CFG, $DB;
         $this->resetAfterTest(true);
+        $clock = $this->mock_clock_with_frozen();
 
         $capacity = $CFG->draft_area_bucket_capacity = 5;
         $leak = $CFG->draft_area_bucket_leak = 0.2; // Leaks every 5 seconds.
 
         $generator = $this->getDataGenerator();
         $user = $generator->create_user();
+        $usercontext = \context_user::instance($user->id);
 
         $this->setUser($user);
 
@@ -2007,22 +2009,21 @@ EOF;
             $itemids[$i] = file_get_unused_draft_itemid();
         }
 
-        // This test highly depends on time. We try to make sure that the test starts at the early moments on the second.
-        // This was not needed if MDL-37327 was implemented.
-        $after = time();
-        while (time() === $after) {
-            usleep(100000);
-        }
-
         // Burst up to the capacity and make sure that the bucket allows it.
-        $burststart = microtime();
         for ($i = 0; $i < $capacity; $i++) {
             if ($i) {
-                sleep(1); // A little delay so we have different timemodified value for files.
+                $clock->bump(); // Give each draft area a distinct modification time.
             }
             $this->assertFalse(file_is_draft_areas_limit_reached($user->id));
             self::create_draft_file([
                 'filename' => 'file1.png',
+                'itemid' => $itemids[$i],
+            ]);
+            // The limiter reads the latest timestamp in each area, including its directory record.
+            $DB->set_field('files', 'timemodified', $clock->time(), [
+                'contextid' => $usercontext->id,
+                'component' => 'user',
+                'filearea' => 'draft',
                 'itemid' => $itemids[$i],
             ]);
         }
@@ -2030,16 +2031,11 @@ EOF;
         // The bucket should be full after bursting.
         $this->assertTrue(file_is_draft_areas_limit_reached($user->id));
 
-        // Calculate the time taken to burst up the bucket capacity.
-        $timetaken = microtime_diff($burststart, microtime());
-
         // The bucket leaks so it shouldn't be full after a certain time.
         // Items are added into the bucket at the rate of 1 item per second.
         // One item leaks from the bucket every 1/$leak seconds.
         // So it takes 1/$leak - ($capacity-1) seconds for the bucket to leak one item and not be full anymore.
-        $milliseconds = ceil(1000000 * ((1 / $leak) - ($capacity - 1)) - ($timetaken  * 1000));
-        usleep($milliseconds);
-
+        $clock->bump((int) ceil(1 / $leak) - ($capacity - 1));
         $this->assertFalse(file_is_draft_areas_limit_reached($user->id));
 
         // Only one item was leaked from the bucket. So the bucket should become full again if we add a single item to it.
@@ -2047,10 +2043,16 @@ EOF;
             'filename' => 'file2.png',
             'itemid' => $itemids[0],
         ]);
+        $DB->set_field('files', 'timemodified', $clock->time(), [
+            'contextid' => $usercontext->id,
+            'component' => 'user',
+            'filearea' => 'draft',
+            'itemid' => $itemids[0],
+        ]);
         $this->assertTrue(file_is_draft_areas_limit_reached($user->id));
 
         // The bucket leaks at a constant rate. It doesn't matter if it is filled as the result of bursting or not.
-        sleep(ceil(1 / $leak));
+        $clock->bump((int) ceil(1 / $leak));
         $this->assertFalse(file_is_draft_areas_limit_reached($user->id));
     }
 
