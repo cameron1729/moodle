@@ -135,7 +135,7 @@ abstract class base {
      * @return bool
      */
     public function ready_to_predict($range) {
-        if ($range['time'] <= time()) {
+        if ($range['time'] <= \core\di::get(\core\clock::class)->time()) {
             return true;
         }
         return false;
@@ -148,7 +148,7 @@ abstract class base {
      * @return bool
      */
     public function ready_to_train($range) {
-        $now = time();
+        $now = \core\di::get(\core\clock::class)->time();
         if ($range['time'] <= $now && $range['end'] <= $now) {
             return true;
         }

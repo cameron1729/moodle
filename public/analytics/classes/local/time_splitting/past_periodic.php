@@ -78,13 +78,14 @@ abstract class past_periodic extends periodic implements before_now {
      */
     protected function update_last_range(array $ranges) {
         $lastrange = end($ranges);
+        $now = \core\di::get(\core\clock::class)->time();
 
-        if ($lastrange['time'] > time()) {
+        if ($lastrange['time'] > $now) {
             // We just need to wait in this case.
             return $lastrange;
         }
 
-        $timetoenddiff = time() - $lastrange['time'];
+        $timetoenddiff = $now - $lastrange['time'];
 
         $ranges[count($ranges) - 1] = [
             'start' => $lastrange['start'] + $timetoenddiff,

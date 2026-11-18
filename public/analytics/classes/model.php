@@ -1148,7 +1148,7 @@ class model {
     public function enable($timesplittingid = false) {
         global $DB, $USER;
 
-        $now = time();
+        $now = \core\di::get(\core\clock::class)->time();
 
         if ($timesplittingid && $timesplittingid !== $this->model->timesplitting) {
 
