@@ -34,14 +34,15 @@ defined('MOODLE_INTERNAL') || die();
 class test_analysis extends \core_analytics\analysis {
 
     /**
-     * Overwritten to add a delay.
+     * Advance the clock before processing an analysable.
      *
      * @param \core_analytics\analysable $analysable
      * @return array
      */
     public function process_analysable(\core_analytics\analysable $analysable): array {
-        // Half a second.
-        sleep(1);
+        /** @var \frozen_clock $clock */
+        $clock = $this->clock;
+        $clock->bump();
         return parent::process_analysable($analysable);
     }
 }
