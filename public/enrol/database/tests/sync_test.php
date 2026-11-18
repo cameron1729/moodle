@@ -761,9 +761,10 @@ final class sync_test extends \advanced_testcase {
         $this->assertTrue($DB->record_exists('course', $course7));
 
 
-        // Test course template.
+        // Use a different section count so we can tell whether the template was copied.
 
-        $template = $this->getDataGenerator()->create_course(array('numsections' => 666, 'shortname' => 'crstempl'));
+        $templatesections = (int)$courseconfig->numsections === 2 ? 3 : 2;
+        $this->getDataGenerator()->create_course(['numsections' => $templatesections, 'shortname' => 'crstempl']);
         $plugin->set_config('templatecourse', 'crstempl');
 
         $course8 = array('fullname' => 'New course 8', 'shortname' => 'nc8', 'idnumber' => 'ncid8', 'category' => null);
@@ -774,7 +775,7 @@ final class sync_test extends \advanced_testcase {
         $course8['category'] = $defcat->id;
         $record = $DB->get_record('course', $course8);
         $this->assertFalse(empty($record));
-        $this->assertEquals(666, course_get_format($record)->get_last_section_number());
+        $this->assertEquals($templatesections, course_get_format($record)->get_last_section_number());
 
         // Test invalid category.
 
