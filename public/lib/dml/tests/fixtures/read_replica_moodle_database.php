@@ -29,6 +29,7 @@ defined('MOODLE_INTERNAL') || die();
 
 require_once(__DIR__.'/test_moodle_database.php');
 require_once(__DIR__.'/../../moodle_read_replica_trait.php');
+require_once(__DIR__.'/../../../testing/classes/frozen_clock.php');
 
 /**
  * Database driver test class with moodle_read_replica_trait
@@ -43,6 +44,28 @@ class read_replica_moodle_database extends test_moodle_database {
 
     /** @var string */
     protected $handle;
+
+    /** @var \frozen_clock Clock used to simulate replica latency. */
+    public readonly \frozen_clock $clock;
+
+    /**
+     * Initialise the fake database and its clock.
+     *
+     * @param bool $external Whether this represents an external database.
+     */
+    public function __construct($external = false) {
+        parent::__construct($external);
+        $this->clock = new \frozen_clock();
+    }
+
+    /**
+     * Get the simulated time for replica latency calculations.
+     *
+     * @return float Unix timestamp including microseconds.
+     */
+    protected function get_replica_time(): float {
+        return (float) $this->clock->now()->format('U.u');
+    }
 
     /**
      * Does not connect to the database. Sets handle property to $dbhost

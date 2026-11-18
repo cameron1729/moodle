@@ -308,6 +308,15 @@ trait moodle_read_replica_trait {
     }
 
     /**
+     * Get the current time for replica latency calculations.
+     *
+     * @return float Unix timestamp including microseconds.
+     */
+    protected function get_replica_time(): float {
+        return microtime(true);
+    }
+
+    /**
      * Mark one or more tables as requiring reads from the primary (writer) connection.
      *
      * This marks the provided table(s) as having been recently written which forces
@@ -322,7 +331,7 @@ trait moodle_read_replica_trait {
             return;
         }
 
-        $now = microtime(true);
+        $now = $this->get_replica_time();
         foreach ($tables as $tablename) {
             if (empty($tablename)) {
                 throw new coding_exception('Table name must not be empty');
@@ -369,7 +378,7 @@ trait moodle_read_replica_trait {
             // Adjust the written time.
             array_walk($this->written, function (&$val) {
                 if ($val === true) {
-                    $val = microtime(true);
+                    $val = $this->get_replica_time();
                 }
             });
         }
@@ -432,7 +441,7 @@ trait moodle_read_replica_trait {
                     }
 
                     if (isset($this->written[$tablename])) {
-                        $now = $now ?: microtime(true);
+                        $now = $now ?: $this->get_replica_time();
 
                         if ($now - $this->written[$tablename] < $this->replicalatency) {
                             return false;
@@ -471,7 +480,7 @@ trait moodle_read_replica_trait {
     public function commit_delegated_transaction(moodle_transaction $transaction) {
         if ($this->written) {
             // Adjust the written time.
-            $now = microtime(true);
+            $now = $this->get_replica_time();
             foreach ($this->written as $tablename => $when) {
                 $this->written[$tablename] = $now;
             }
