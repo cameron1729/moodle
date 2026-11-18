@@ -123,8 +123,12 @@ final class observer_test extends \advanced_testcase {
                 $this->assign->cmid]);
         $this->assertEquals(1, $records);
 
-        $this->waitForSecond();
-        // Student access assignment activity again after 1 second (no new record created, timeaccess updated).
+        // Backdate the first access so the second must update the timestamp without adding a record.
+        $DB->set_field($this->table, 'timeaccess', time() - 1, [
+            'userid' => $this->student->id,
+            'courseid' => $this->course->id,
+            'cmid' => $this->assign->cmid,
+        ]);
         $event2 = \mod_assign\event\course_module_viewed::create(['context' => \context_module::instance($this->assign->cmid),
                 'objectid' => $this->assign->id]);
         $event2->trigger();

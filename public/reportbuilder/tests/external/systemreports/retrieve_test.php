@@ -38,15 +38,17 @@ final class retrieve_test extends \core_external\tests\externallib_testcase {
      * Text execute method
      */
     public function test_execute(): void {
+        global $DB;
+
         $this->resetAfterTest();
         $this->setAdminUser();
 
         /** @var core_reportbuilder_generator $generator */
         $generator = $this->getDataGenerator()->get_plugin_generator('core_reportbuilder');
 
-        // Two reports, created one second apart to ensure consistent ordering by time created.
-        $generator->create_report(['name' => 'My first report', 'source' => users::class]);
-        $this->waitForSecond();
+        // Give the reports distinct creation times for consistent ordering.
+        $report = $generator->create_report(['name' => 'My first report', 'source' => users::class]);
+        $DB->set_field('reportbuilder_report', 'timecreated', time() - 1, ['id' => $report->get('id')]);
         $generator->create_report(['name' => 'My second report', 'source' => users::class, 'tags' => ['cat', 'dog']]);
 
         // Retrieve paged results.

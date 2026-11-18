@@ -39,6 +39,8 @@ final class blogs_test extends core_reportbuilder_testcase {
      * Test default datasource
      */
     public function test_datasource_default(): void {
+        global $DB;
+
         $this->resetAfterTest();
 
         /** @var core_blog_generator $blogsgenerator */
@@ -55,7 +57,9 @@ final class blogs_test extends core_reportbuilder_testcase {
         $personalblog = $blogsgenerator->create_entry(['publishstate' => 'draft', 'userid' => $usertwo->id,
             'subject' => 'Personal', 'summary' => 'Personal summary']);
 
-        $this->waitForSecond(); // For consistent ordering we need distinct time for second user blogs.
+        // Give the second user's blogs distinct timestamps for consistent ordering.
+        $personalblog->created -= 1;
+        $DB->set_field('post', 'created', $personalblog->created, ['id' => $personalblog->id]);
         $siteblog = $blogsgenerator->create_entry(['publishstate' => 'public', 'userid' => $usertwo->id,
             'subject' => 'Site', 'summary' => 'Site summary']);
 

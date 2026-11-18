@@ -776,10 +776,9 @@ final class courselib_test extends advanced_testcase {
 
         // Get the last section's time modified value.
         $section = array_pop($sections);
+        $section->timemodified = time() - 1;
+        $DB->set_field('course_sections', 'timemodified', $section->timemodified, ['id' => $section->id]);
         $oldtimemodified = $section->timemodified;
-
-        // Ensuring that the section update occurs at a different timestamp.
-        $this->waitForSecond();
 
         // The timemodified should only be updated if the section is actually updated.
         course_update_section($course, $section, []);
@@ -3808,7 +3807,8 @@ final class courselib_test extends advanced_testcase {
         $user = $this->getDataGenerator()->create_user();
         $studentrole = $DB->get_record('role', array('shortname' => 'student'));
         $this->getDataGenerator()->enrol_user($user->id, $course->id, $studentrole->id);
-        $from = time();
+        $from = time() - 1;
+        $DB->set_field('glossary', 'timemodified', $from, ['id' => $glossary->id]);
 
         $teacher = $this->getDataGenerator()->create_user();
         $teacherrole = $DB->get_record('role', array('shortname' => 'teacher'));
@@ -3825,8 +3825,6 @@ final class courselib_test extends advanced_testcase {
         $this->assertFalse($updates->ratings->updated);
         $this->assertFalse($updates->introfiles->updated);
         $this->assertFalse($updates->outcomes->updated);
-
-        $this->waitForSecond();
 
         // Do some changes.
         $this->setUser($user);
