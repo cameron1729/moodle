@@ -134,7 +134,7 @@ class eventobservers {
         $events = $this->flush(); // Flush data.
 
         $select = "SELECT COUNT(id) FROM {tool_monitor_events} ";
-        $now = time();
+        $now = \core\di::get(\core\clock::class)->time();
         $messagestosend = array();
         $allsubids = array();
 
