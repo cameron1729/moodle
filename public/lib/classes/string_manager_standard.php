@@ -35,6 +35,9 @@ defined('MOODLE_INTERNAL') || die();
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class core_string_manager_standard implements core_string_manager {
+    /** @var array<string, array|false> Literal English string tables, or false for files needing normal inclusion. */
+    private static array $phpunitenglishstrings = [];
+
     /** @var string location of all packs except 'en' */
     protected $otherroot;
     /** @var string location of all lang pack local modifications */
@@ -101,6 +104,75 @@ class core_string_manager_standard implements core_string_manager {
     }
 
     /**
+     * Reuse literal English string tables across PHPUnit resets.
+     *
+     * Dynamic language files must still be included in their original scope. Local customisations and
+     * translations are handled by the caller and are not cached here.
+     *
+     * @param string $path English language file in the code tree
+     * @param bool $disablecache Whether the caller explicitly requested source strings
+     * @return array|false Cached strings, or false to use the normal include path
+     */
+    private static function get_phpunit_english_strings(string $path, bool $disablecache): array|false {
+        global $CFG;
+
+        $skipcache = $disablecache || !str_starts_with($path, $CFG->dirroot . '/');
+        if ($skipcache || !core_component::phpunit_has_initial_sources()) {
+            return false;
+        }
+
+        if (array_key_exists($path, self::$phpunitenglishstrings)) {
+            return self::$phpunitenglishstrings[$path];
+        }
+
+        if (!self::is_literal_language_file($path)) {
+            self::$phpunitenglishstrings[$path] = false;
+            return false;
+        }
+
+        $string = [];
+        include($path);
+        self::$phpunitenglishstrings[$path] = $string;
+        return $string;
+    }
+
+    /**
+     * Check that a language file only assigns literal strings, optionally concatenating PHP_EOL.
+     *
+     * The usual defined(...) or die guard is also safe: any constant that allowed the first include
+     * remains defined for the process. All other PHP code falls back to normal inclusion.
+     *
+     * @param string $path Language file
+     * @return bool Whether its string table is independent of mutable test state
+     */
+    private static function is_literal_language_file(string $path): bool {
+        $syntax = '';
+        foreach (token_get_all(file_get_contents($path)) as $token) {
+            if (is_array($token)) {
+                if (in_array($token[0], [T_OPEN_TAG, T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                    continue;
+                }
+                if ($token[0] === T_VARIABLE && $token[1] === '$string') {
+                    $syntax .= 'var';
+                } else if ($token[0] === T_CONSTANT_ENCAPSED_STRING || ($token[0] === T_STRING && $token[1] === 'PHP_EOL')) {
+                    $syntax .= 'literal';
+                } else if ($token[0] === T_STRING && $token[1] === 'defined') {
+                    $syntax .= 'defined';
+                } else if ($token[0] === T_EXIT) {
+                    $syntax .= 'die';
+                } else if (in_array($token[0], [T_BOOLEAN_OR, T_LOGICAL_OR], true)) {
+                    $syntax .= '||';
+                } else {
+                    return false;
+                }
+            } else {
+                $syntax .= $token;
+            }
+        }
+        return (bool)preg_match('/\A(?:defined\(literal\)\|\|die(?:\(\))?;)?(?:var\[literal\]=literal(?:\.literal)*;)*\z/', $syntax);
+    }
+
+    /**
      * Load all strings for one component
      *
      * @param string $component The module the string is associated with
@@ -139,7 +211,14 @@ class core_string_manager_standard implements core_string_manager {
             if (!file_exists("$CFG->dirroot/lang/en/$file.php")) {
                 return array();
             }
-            include("$CFG->dirroot/lang/en/$file.php");
+            $cachedenglish = PHPUNIT_TEST
+                ? self::get_phpunit_english_strings("$CFG->dirroot/lang/en/$file.php", $disablecache)
+                : false;
+            if ($cachedenglish !== false) {
+                $string = $cachedenglish;
+            } else {
+                include("$CFG->dirroot/lang/en/$file.php");
+            }
             $enstring = $string;
 
             // And then corresponding local if present and allowed.
@@ -174,7 +253,14 @@ class core_string_manager_standard implements core_string_manager {
                 // English pack does not exist, so do not try to load anything else.
                 return array();
             }
-            include("$location/lang/en/$file.php");
+            $cachedenglish = PHPUNIT_TEST
+                ? self::get_phpunit_english_strings("$location/lang/en/$file.php", $disablecache)
+                : false;
+            if ($cachedenglish !== false) {
+                $string = $cachedenglish;
+            } else {
+                include("$location/lang/en/$file.php");
+            }
             $enstring = $string;
             // And then corresponding local english if present.
             if (!$disablelocal and file_exists("$this->localroot/en_local/$file.php")) {
@@ -623,6 +709,10 @@ class core_string_manager_standard implements core_string_manager {
      * @param bool $phpunitreset true means called from our PHPUnit integration test reset
      */
     public function reset_caches($phpunitreset = false) {
+        if (!$phpunitreset) {
+            self::$phpunitenglishstrings = [];
+        }
+
         // Clear the on-disk disk with aggregated string files.
         $this->cache->purge();
         $this->menucache->purge();
