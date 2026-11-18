@@ -52,26 +52,24 @@ final class extension_test extends \advanced_testcase {
     use subplugins_test_helper_trait;
     use testcase_helper_trait;
 
-    /**
-     * Setup our fake plugin
-     *
-     * @return void
-     */
-    public function setUp(): void {
+    /** @var bool Whether this test installed the simple subplugin. */
+    private bool $simpleinstalled = false;
+
+    protected function setUp(): void {
         parent::setUp();
-        $this->resetAfterTest(true);
-        $this->setup_fake_plugin('simple');
-        $this->resetDebugging(); // We might have debugging messages issued from setup_fake_plugin here that we need to get rid of.
+        $this->resetAfterTest();
     }
 
+    private function install_simple_plugin(): void {
+        $this->simpleinstalled = true;
+        $this->setup_fake_plugin('simple');
+        $this->resetDebugging();
+    }
 
-    /**
-     * Setup our fake plugin
-     *
-     * @return void
-     */
-    public function tearDown(): void {
-        $this->uninstall_fake_plugin('simple');
+    protected function tearDown(): void {
+        if ($this->simpleinstalled) {
+            $this->uninstall_fake_plugin('simple');
+        }
         parent::tearDown();
     }
 
@@ -79,6 +77,7 @@ final class extension_test extends \advanced_testcase {
      * Test fake plugins are loaded before existing subplugins.
      */
     public function test_setup_fake_plugin_prepends_to_existing_subplugins(): void {
+        $this->install_simple_plugin();
         $this->setup_fake_plugin('complex');
         $this->resetDebugging();
 
@@ -220,7 +219,7 @@ final class extension_test extends \advanced_testcase {
         global $DB, $CFG, $USER;
         require_once($CFG->dirroot . '/backup/util/includes/restore_includes.php');
         require_once($CFG->dirroot . '/backup/util/includes/backup_includes.php');
-        $this->resetAfterTest();
+        $this->install_simple_plugin();
         $course = $this->get_course();
         [$cm, $cminfo, $bbactivity] = $this->create_instance($course);
         $bbactivity->newfield = 4;
@@ -291,9 +290,9 @@ final class extension_test extends \advanced_testcase {
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('custom_completion_data_provider')]
     public function test_additional_completion(array $customcompletionrules, array $events, int $expectedstate): void {
+        $this->initialise_mock_server();
         // Enable plugin.
         $this->enable_plugins(true);
-        $this->initialise_mock_server();
         list($bbactivitycontext, $bbactivitycm, $bbactivity) = $this->create_instance(
             $this->get_course(),
             array_merge([
@@ -396,9 +395,9 @@ final class extension_test extends \advanced_testcase {
     public function test_broker_meeting_events_addons(): void {
         $this->resetAfterTest();
         global $DB;
+        $this->initialise_mock_server();
         // Enable plugin.
         $this->enable_plugins(true);
-        $this->initialise_mock_server();
         [$bbactivitycontext, $bbactivitycm, $bbactivity] = $this->create_instance(
             $this->get_course());
         $plugingenerator = $this->getDataGenerator()->get_plugin_generator('mod_bigbluebuttonbn');
@@ -466,8 +465,6 @@ final class extension_test extends \advanced_testcase {
     #[\PHPUnit\Framework\Attributes\DataProvider('sorted_plugins_list_data_provider')]
     public function test_get_sorted_plugins_list(array $sortorders, array $expected): void {
         $this->resetAfterTest();
-        // Enable plugin.
-        $this->enable_plugins(true);
         // Create list of plugins we will then sort.
         $pluginlist = [
             'simpleone' => '/path/to/simpleone',
@@ -518,7 +515,7 @@ final class extension_test extends \advanced_testcase {
         bool $subplugindisabled,
         bool $expectedenabled
     ): void {
-        $this->resetAfterTest();
+        $this->install_simple_plugin();
         \core\plugininfo\mod::enable_plugin('bigbluebuttonbn', $bbbenabled);
 
         if ($subplugindisabled) {
@@ -568,6 +565,7 @@ final class extension_test extends \advanced_testcase {
      * @return void
      */
     private function enable_plugins(bool $bbbenabled) {
+        $this->install_simple_plugin();
         // First make sure that either BBB is enabled or not.
         \core\plugininfo\mod::enable_plugin('bigbluebuttonbn', $bbbenabled ? 1 : 0);
         $plugin = extension::BBB_EXTENSION_PLUGIN_NAME . '_simple';
