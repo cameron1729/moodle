@@ -57,6 +57,26 @@ final class participants_search_test extends advanced_testcase {
     }
 
     /**
+     * Check the rows and total count returned for a filter case.
+     *
+     * @param participants_search $search The configured search
+     * @param array $users Users indexed by name
+     * @param stdClass $case Expected count and usernames
+     * @param string $name Filter case name
+     */
+    private function assert_search_results(participants_search $search, array $users, stdClass $case, string $name): void {
+        $rs = $search->get_participants();
+        $this->assertInstanceOf(moodle_recordset::class, $rs, $name);
+        $records = $this->convert_recordset_to_array($rs);
+        $first = reset($records);
+        $this->assertCount($case->count, $records, $name);
+        $this->assertEquals($case->count, $first->fullcount ?? 0, $name);
+        foreach ($case->expectedusers as $expecteduser) {
+            $this->assertArrayHasKey($users[$expecteduser]->id, $records, $name);
+        }
+    }
+
+    /**
      * Create and enrol a set of users into the specified course.
      *
      * @param stdClass $course
@@ -107,14 +127,11 @@ final class participants_search_test extends advanced_testcase {
     /**
      * Ensure that the roles filter works as expected with the provided test cases.
      *
-     * @param array $usersdata The list of users and their roles to create
-     * @param array $testroles The list of roles to filter by
-     * @param int $jointype The join type to use when combining filter values
-     * @param int $count The expected count
-     * @param array $expectedusers
+     * @param array $usersdata Users to create
+     * @param array $cases Named filter cases and their expected results
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('role_provider')]
-    public function test_roles_filter(array $usersdata, array $testroles, int $jointype, int $count, array $expectedusers): void {
+    public function test_roles_filter(array $usersdata, array $cases): void {
         global $DB;
 
         $roles = $DB->get_records_menu('role', [], '', 'shortname, id');
@@ -151,33 +168,17 @@ final class participants_search_test extends advanced_testcase {
         // Create a secondary course with users. We should not see these users.
         $this->create_course_with_users(1, 1, 1, 1);
 
-        // Create the basic filter.
-        $filterset = new participants_filterset();
-        $filterset->add_filter(new integer_filter('courseid', null, [(int) $course->id]));
+        foreach ($cases as $name => $case) {
+            $filterset = new participants_filterset();
+            $filterset->add_filter(new integer_filter('courseid', null, [(int) $course->id]));
+            $filter = new integer_filter('roles');
+            foreach ($case->testroles as $value) {
+                $filter->add_filter_value((int) $roles[$value]);
+            }
+            $filter->set_join_type($case->jointype);
+            $filterset->add_filter($filter);
 
-        // Create the role filter.
-        $rolefilter = new integer_filter('roles');
-        $filterset->add_filter($rolefilter);
-
-        // Configure the filter.
-        foreach ($testroles as $rolename) {
-            $rolefilter->add_filter_value((int) $roles[$rolename]);
-        }
-        $rolefilter->set_join_type($jointype);
-
-        // Run the search.
-        $search = new participants_search($course, $coursecontext, $filterset);
-        $rs = $search->get_participants();
-        $this->assertInstanceOf(moodle_recordset::class, $rs);
-        $records = $this->convert_recordset_to_array($rs);
-        $resetrecords = reset($records);
-        $totalparticipants = $resetrecords->fullcount ?? 0;
-
-        $this->assertCount($count, $records);
-        $this->assertEquals($count, $totalparticipants);
-
-        foreach ($expectedusers as $expecteduser) {
-            $this->assertArrayHasKey($users[$expecteduser]->id, $records);
+            $this->assert_search_results(new participants_search($course, $coursecontext, $filterset), $users, $case, $name);
         }
     }
 
@@ -736,20 +737,7 @@ final class participants_search_test extends advanced_testcase {
             ],
         ];
 
-        $finaltests = [];
-        foreach ($tests as $testname => $testdata) {
-            foreach ($testdata->expect as $expectname => $expectdata) {
-                $finaltests["{$testname} => {$expectname}"] = [
-                    'usersdata' => $testdata->usersdata,
-                    'testroles' => $expectdata->testroles,
-                    'jointype' => $expectdata->jointype,
-                    'count' => $expectdata->count,
-                    'expectedusers' => $expectdata->expectedusers,
-                ];
-            }
-        }
-
-        return $finaltests;
+        return array_map(static fn (stdClass $data): array => [$data->usersdata, $data->expect], $tests);
     }
 
     /**
@@ -1941,16 +1929,12 @@ final class participants_search_test extends advanced_testcase {
     /**
      * Ensure that the groups filter works as expected with the provided test cases.
      *
-     * @param array $usersdata The list of users to create
-     * @param array $groupsavailable The names of groups that should be created in the course
-     * @param array $filtergroups The names of groups to filter by
-     * @param int $jointype The join type to use when combining filter values
-     * @param int $count The expected count
-     * @param array $expectedusers
+     * @param array $usersdata Users to create
+     * @param array $groupsavailable Groups to create
+     * @param array $cases Named filter cases and their expected results
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('groups_provider')]
-    public function test_groups_filter(array $usersdata, array $groupsavailable, array $filtergroups, int $jointype, int $count,
-            array $expectedusers): void {
+    public function test_groups_filter(array $usersdata, array $groupsavailable, array $cases): void {
 
         $course = $this->getDataGenerator()->create_course();
         $coursecontext = context_course::instance($course->id);
@@ -1992,33 +1976,17 @@ final class participants_search_test extends advanced_testcase {
         // Create a secondary course with users. We should not see these users.
         $this->create_course_with_users(1, 1, 1, 1);
 
-        // Create the basic filter.
-        $filterset = new participants_filterset();
-        $filterset->add_filter(new integer_filter('courseid', null, [(int) $course->id]));
+        foreach ($cases as $name => $case) {
+            $filterset = new participants_filterset();
+            $filterset->add_filter(new integer_filter('courseid', null, [(int) $course->id]));
+            $filter = new integer_filter('groups');
+            foreach ($case->groups as $value) {
+                $filter->add_filter_value((int) $groupsdata[$value]->id);
+            }
+            $filter->set_join_type($case->jointype);
+            $filterset->add_filter($filter);
 
-        // Create the groups filter.
-        $groupsfilter = new integer_filter('groups');
-        $filterset->add_filter($groupsfilter);
-
-        // Configure the filter.
-        foreach ($filtergroups as $filtergroupname) {
-            $groupsfilter->add_filter_value((int) $groupsdata[$filtergroupname]->id);
-        }
-        $groupsfilter->set_join_type($jointype);
-
-        // Run the search.
-        $search = new participants_search($course, $coursecontext, $filterset);
-        $rs = $search->get_participants();
-        $this->assertInstanceOf(moodle_recordset::class, $rs);
-        $records = $this->convert_recordset_to_array($rs);
-        $resetrecords = reset($records);
-        $totalparticipants = $resetrecords->fullcount ?? 0;
-
-        $this->assertCount($count, $records);
-        $this->assertEquals($count, $totalparticipants);
-
-        foreach ($expectedusers as $expecteduser) {
-            $this->assertArrayHasKey($users[$expecteduser]->id, $records);
+            $this->assert_search_results(new participants_search($course, $coursecontext, $filterset), $users, $case, $name);
         }
     }
 
@@ -2241,21 +2209,7 @@ final class participants_search_test extends advanced_testcase {
             ],
         ];
 
-        $finaltests = [];
-        foreach ($tests as $testname => $testdata) {
-            foreach ($testdata->expect as $expectname => $expectdata) {
-                $finaltests["{$testname} => {$expectname}"] = [
-                    'usersdata' => $testdata->usersdata,
-                    'groupsavailable' => $testdata->groupsavailable,
-                    'filtergroups' => $expectdata->groups,
-                    'jointype' => $expectdata->jointype,
-                    'count' => $expectdata->count,
-                    'expectedusers' => $expectdata->expectedusers,
-                ];
-            }
-        }
-
-        return $finaltests;
+        return array_map(static fn (stdClass $data): array => [$data->usersdata, $data->groupsavailable, $data->expect], $tests);
     }
 
     /**
