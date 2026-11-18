@@ -35,6 +35,19 @@ final class build_installed_themes_task_test extends \advanced_testcase {
         $this->resetAfterTest();
         require_once("{$CFG->libdir}/outputlib.php");
 
+        $preset = 'task-test.scss';
+        get_file_storage()->create_file_from_string([
+            'contextid' => \context_system::instance()->id,
+            'component' => 'theme_boost',
+            'filearea' => 'preset',
+            'itemid' => 0,
+            'filepath' => '/',
+            'filename' => $preset,
+        ], '$white: #fff; $black: #000; .task-fixture { &-preset { color: red; } }');
+        set_config('preset', $preset, 'theme_boost');
+        set_config('scsspre', '', 'theme_boost');
+        set_config('scss', '', 'theme_boost');
+
         theme_reset_all_caches();
         $themenames = array_keys(\core_component::get_plugin_list('theme'));
 
@@ -53,6 +66,9 @@ final class build_installed_themes_task_test extends \advanced_testcase {
                 $filename = theme_get_css_filename($themename, $themerevision, $themesubrevision, $direction);
 
                 $this->assertNotFalse($cachedcss, "CSS for {$themename} ({$direction}) was not cached.");
+                if ($themename === 'boost') {
+                    $this->assertStringContainsString('.task-fixture-preset', $cachedcss);
+                }
                 $this->assertFileExists($filename);
                 $this->assertSame($cachedcss, file_get_contents($filename));
 
