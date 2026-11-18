@@ -73,6 +73,8 @@ final class top_result_test extends \advanced_testcase {
 
         // Courses.
         $this->course1 = $generator->create_course(['fullname' => 'Top course result 1']);
+        // Keep course 1 before the indexing boundary so it is not indexed again with course 2.
+        $DB->set_field('course', 'timemodified', time() - 1, ['id' => $this->course1->id]);
         // Ensure course 1 is indexed before course 2.
         $this->run_index();
         $this->course2 = $generator->create_course(['fullname' => 'Top course result 2']);
@@ -207,7 +209,6 @@ final class top_result_test extends \advanced_testcase {
      */
     private function run_index(): void {
         // Indexing.
-        $this->waitForSecond();
         $this->search->index(false, 0);
     }
 }

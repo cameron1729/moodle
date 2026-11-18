@@ -105,9 +105,9 @@ final class completion_criteria_test extends \advanced_testcase {
         $task = new \core\task\completion_regular_task();
         $this->expectOutputRegex("/Marking complete/");
         $task->execute();
-        // Hopefully, some day MDL-33320 will be fixed and all these sleeps
-        // and double cron calls in behat and unit tests will be removed.
-        sleep(1);
+        // Cron skips completions queued in the same second (MDL-33320).
+        $DB->set_field_select('course_completions', 'reaggregate', time() - 1,
+                'course = ? AND reaggregate > 0', [$course->id]);
         $task->execute();
 
         // The course for User is supposed to be marked as completed at $timestarted + $durationperiod.
@@ -129,7 +129,9 @@ final class completion_criteria_test extends \advanced_testcase {
 
         // Run the completion cron. See MDL-33320.
         $task->execute();
-        sleep(1);
+        // Cron skips completions queued in the same second (MDL-33320).
+        $DB->set_field_select('course_completions', 'reaggregate', time() - 1,
+                'course = ? AND reaggregate > 0', [$course->id]);
         $task->execute();
 
         // We do NOT expect the user to be complete currently.
@@ -142,7 +144,9 @@ final class completion_criteria_test extends \advanced_testcase {
 
         // Run the completion cron. See MDL-33320.
         $task->execute();
-        sleep(1);
+        // Cron skips completions queued in the same second (MDL-33320).
+        $DB->set_field_select('course_completions', 'reaggregate', time() - 1,
+                'course = ? AND reaggregate > 0', [$course->id]);
         $task->execute();
 
         // Now they should be complete.
@@ -181,9 +185,9 @@ final class completion_criteria_test extends \advanced_testcase {
         $this->expectOutputRegex("/Marking complete/");
         $task->execute();
 
-        // Hopefully, some day MDL-33320 will be fixed and all these sleeps
-        // and double cron calls in behat and unit tests will be removed.
-        sleep(1);
+        // Cron skips completions queued in the same second (MDL-33320).
+        $DB->set_field_select('course_completions', 'reaggregate', time() - 1,
+                'course = ? AND reaggregate > 0', [$course->id]);
         $task->execute();
 
         // The course for user is supposed to be marked as completed at $timecreated + $durationperiod.
@@ -218,9 +222,9 @@ final class completion_criteria_test extends \advanced_testcase {
         $task = new \core\task\completion_regular_task();
         $this->expectOutputRegex("/Marking complete/");
         $task->execute();
-        // Hopefully, some day MDL-33320 will be fixed and all these sleeps
-        // and double cron calls in behat and unit tests will be removed.
-        sleep(1);
+        // Cron skips completions queued in the same second (MDL-33320).
+        $DB->set_field_select('course_completions', 'reaggregate', time() - 1,
+                'course = ? AND reaggregate > 0', [$course->id]);
         $task->execute();
 
         // The course is supposed to be marked as completed at $timeend.
@@ -275,9 +279,9 @@ final class completion_criteria_test extends \advanced_testcase {
         $task = new \core\task\completion_regular_task();
         $this->expectOutputRegex("/Marking complete/");
         $task->execute();
-        // Hopefully, some day MDL-33320 will be fixed and all these sleeps
-        // and double cron calls in behat and unit tests will be removed.
-        sleep(1);
+        // Cron skips completions queued in the same second (MDL-33320).
+        $DB->set_field_select('course_completions', 'reaggregate', time() - 1,
+                'course = ? AND reaggregate > 0', [$course->id]);
         $task->execute();
 
         // The course for User 1 is supposed to be marked as completed when the user was graded.

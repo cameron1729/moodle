@@ -292,8 +292,9 @@ final class registration_test extends \advanced_testcase {
         set_config('site_regupdateversion', 2023081200, 'hub');
         $this->assertNotEmpty(registration::get_new_registration_fields());
 
-        // Ensure the timestamp comparison below is meaningful.
-        $this->waitForSecond();
+        // Backdate the registration so a successful update must change its timestamp.
+        $registration->timemodified = time() - 1;
+        $DB->set_field('registration_hubs', 'timemodified', $registration->timemodified, ['id' => $registration->id]);
 
         $this->expectOutputRegex('~Registration information has been changed.*Site registration updated~s');
 

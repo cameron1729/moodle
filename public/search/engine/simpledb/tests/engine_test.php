@@ -101,18 +101,21 @@ final class engine_test extends \advanced_testcase {
 
         $this->add_mock_search_area();
 
+        $now = time();
+        \testable_core_search::fake_current_time($now);
         $record = new \stdClass();
-        $record->timemodified = time() - 1;
+        $record->timemodified = $now - 1;
         $this->generator->create_record($record);
 
         // Data gets into the search engine.
         $this->assertTrue($this->search->index());
 
         // Not anymore as everything was already added.
-        sleep(1);
+        \testable_core_search::fake_current_time($now + 1);
         $this->assertFalse($this->search->index());
 
-        $this->generator->create_record();
+        $this->generator->create_record((object)['timemodified' => $now + 1]);
+        \testable_core_search::fake_current_time($now + 2);
 
         // Indexing again once there is new data.
         $this->assertTrue($this->search->index());
@@ -128,9 +131,12 @@ final class engine_test extends \advanced_testcase {
 
         $this->add_mock_search_area();
 
-        $this->generator->create_record();
+        $now = time();
+        $this->generator->create_record((object)['timemodified' => $now]);
         $record = new \stdClass();
         $record->title = "Special title";
+        $record->timemodified = $now;
+        \testable_core_search::fake_current_time($now + 1);
         $this->generator->create_record($record);
 
         $this->search->index();
@@ -150,10 +156,9 @@ final class engine_test extends \advanced_testcase {
         $this->assertCount(0, $this->search->search($querydata));
         $querydata->q = 'message';
 
-        sleep(1);
-        $beforeadding = time();
-        sleep(1);
-        $this->generator->create_record();
+        $beforeadding = $now + 1;
+        $this->generator->create_record((object)['timemodified' => $now + 2]);
+        \testable_core_search::fake_current_time($now + 3);
         $this->search->index();
         $this->update_index();
 

@@ -39,7 +39,7 @@ final class system_report_data_exporter_test extends advanced_testcase {
      * Test exported data structure
      */
     public function test_export(): void {
-        global $PAGE;
+        global $DB, $PAGE;
 
         $this->resetAfterTest();
         $this->setAdminUser();
@@ -47,9 +47,9 @@ final class system_report_data_exporter_test extends advanced_testcase {
         /** @var core_reportbuilder_generator $generator */
         $generator = $this->getDataGenerator()->get_plugin_generator('core_reportbuilder');
 
-        // Two reports, created one second apart to ensure consistent ordering by time created.
-        $generator->create_report(['name' => 'My first report', 'source' => users::class]);
-        $this->waitForSecond();
+        // Give the reports distinct creation times for consistent ordering.
+        $report = $generator->create_report(['name' => 'My first report', 'source' => users::class]);
+        $DB->set_field('reportbuilder_report', 'timecreated', time() - 1, ['id' => $report->get('id')]);
         $generator->create_report(['name' => 'My second report', 'source' => users::class, 'tags' => ['cat', 'dog']]);
 
         $reportinstance = system_report_factory::create(reports_list::class, system::instance());
