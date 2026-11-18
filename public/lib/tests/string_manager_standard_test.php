@@ -44,6 +44,81 @@ require_once($CFG->libdir.'/moodlelib.php');
  */
 final class string_manager_standard_test extends \advanced_testcase {
 
+    /**
+     * English files can be reused without caching local overrides or dynamic strings.
+     */
+    public function test_english_file_cache(): void {
+        global $CFG;
+
+        $this->resetAfterTest();
+        $root = make_request_directory();
+        make_writable_directory($root . '/lang/en');
+        make_writable_directory($root . '/custom/en_local');
+        make_writable_directory($root . '/translations/fr');
+        $englishfile = $root . '/lang/en/moodle.php';
+        $localfile = $root . '/custom/en_local/moodle.php';
+        $translatedfile = $root . '/translations/fr/moodle.php';
+        $writefile = static function (string $path, string $source): void {
+            file_put_contents($path, '<?php ' . $source);
+            if (function_exists('opcache_invalidate')) {
+                opcache_invalidate($path, true);
+            }
+        };
+        $writefile($englishfile, '$string["example"] = "Original";');
+        $writefile($root . '/translations/fr/langconfig.php', '$string["parentlanguage"] = "en";');
+        $stringman = new core_string_manager_standard($root . '/translations', $root . '/custom', []);
+        // Only language-file loading should see the fixture root.
+        $loadstrings = static function (...$args) use ($CFG, $root, $stringman): array {
+            $originalroot = $CFG->dirroot;
+            try {
+                $CFG->dirroot = $root;
+                return $stringman->load_component_strings(...$args);
+            } finally {
+                $CFG->dirroot = $originalroot;
+            }
+        };
+
+        try {
+            $stringman->reset_caches(true);
+            $strings = $loadstrings('core', 'en');
+            $this->assertSame(['example' => 'Original'], $strings);
+            $strings['example'] = 'Caller modification';
+
+            // Ordinary test resets reuse English strings, while explicit bypass and purge reread them.
+            $writefile($englishfile, '$string["example"] = "Updated";');
+            $stringman->reset_caches(true);
+            $this->assertSame(['example' => 'Original'], $loadstrings('core', 'en'));
+            $this->assertSame(['example' => 'Updated'], $loadstrings('core', 'en', true));
+            $stringman->reset_caches();
+            $this->assertSame(['example' => 'Updated'], $loadstrings('core', 'en'));
+
+            // Local customisations and translations must reflect changes between tests.
+            $writefile($localfile, '$string["example"] = "Local one";');
+            $writefile($translatedfile, '$string["example"] = "French one";');
+            $stringman->reset_caches(true);
+            $this->assertSame(['example' => 'Local one'], $loadstrings('core', 'en'));
+            $this->assertSame(['example' => 'French one'], $loadstrings('core', 'fr'));
+            $writefile($localfile, '$string["example"] = "Local two";');
+            $writefile($translatedfile, '$string["example"] = "French two";');
+            $stringman->reset_caches(true);
+            $this->assertSame(['example' => 'Local two'], $loadstrings('core', 'en'));
+            $this->assertSame(['example' => 'French two'], $loadstrings('core', 'fr'));
+            $this->assertSame(['example' => 'Updated'], $loadstrings('core', 'en', false, true));
+            unlink($localfile);
+
+            // Dynamic files still run in load_component_strings()'s scope on every test reset.
+            $writefile($englishfile, '$string["example"] = $component . ":" . $lang . ":" . $CFG->lang;');
+            $CFG->lang = 'en';
+            $stringman->reset_caches();
+            $this->assertSame(['example' => 'core:en:en'], $loadstrings('core', 'en'));
+            $CFG->lang = 'fr';
+            $stringman->reset_caches(true);
+            $this->assertSame(['example' => 'core:en:fr'], $loadstrings('core', 'en'));
+        } finally {
+            $stringman->reset_caches();
+        }
+    }
+
     public function test_string_manager_instance(): void {
         $this->resetAfterTest();
 
