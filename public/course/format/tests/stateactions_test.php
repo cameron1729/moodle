@@ -196,6 +196,7 @@ final class stateactions_test extends \advanced_testcase {
      * @param array $params the ids, targetsection and targetcm to use as params
      * @param array $expectedresults List of the course module names expected after calling the method.
      * @param bool $expectedexception If this call will raise an exception.
+     * @param bool $withcoursecontent Whether to create the sections and activities for this case.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('get_state_provider')]
     public function test_get_state(
@@ -204,16 +205,16 @@ final class stateactions_test extends \advanced_testcase {
         string $method,
         array $params,
         array $expectedresults,
-        bool $expectedexception = false
+        bool $expectedexception = false,
+        bool $withcoursecontent = true,
     ): void {
         $this->resetAfterTest();
 
-        if ($format === 'singleactivity') {
-            // Single activity format does not have sections.
-            $course = $this->create_course($format, 0, []);
-        } else {
+        if ($withcoursecontent && $format !== 'singleactivity') {
             // Create a course with 3 sections, 1 of them hidden.
             $course = $this->create_course($format, 3, [2]);
+        } else {
+            $course = $this->create_course($format, 0, []);
         }
 
         $references = $this->course_references($course);
@@ -221,27 +222,29 @@ final class stateactions_test extends \advanced_testcase {
         // Create and enrol user using given role.
         $this->set_test_user_by_role($course, $role);
 
-        // Some formats, like social, can create some initial activity.
-        $modninfo = course_modinfo::instance($course);
-        $cms = $modninfo->get_cms();
-        $count = 0;
-        foreach ($cms as $cm) {
-            $references["initialcm{$count}"] = $cm->id;
-            $count++;
-        }
+        if ($withcoursecontent) {
+            // Some formats, like social, can create some initial activity.
+            $modninfo = course_modinfo::instance($course);
+            $cms = $modninfo->get_cms();
+            $count = 0;
+            foreach ($cms as $cm) {
+                $references["initialcm{$count}"] = $cm->id;
+                $count++;
+            }
 
-        if ($format === 'singleactivity') {
-            // Add some activities to the course. One visible and one hidden in section 0.
-            $references['cm0'] = $this->create_activity($course->id, 'forum', 0, true);
-            $references['cm1'] = $this->create_activity($course->id, 'book', 0, false);
-        } else {
-            // Add some activities to the course. One visible and one hidden in sections 0, 1 and 2.
-            $references['cm0'] = $this->create_activity($course->id, 'forum', 0, true);
-            $references['cm1'] = $this->create_activity($course->id, 'book', 0, false);
-            $references['cm2'] = $this->create_activity($course->id, 'assign', 1, true);
-            $references['cm3'] = $this->create_activity($course->id, 'book', 1, false);
-            $references['cm4'] = $this->create_activity($course->id, 'glossary', 2, true);
-            $references['cm5'] = $this->create_activity($course->id, 'page', 2, false);
+            if ($format === 'singleactivity') {
+                // Add some activities to the course. One visible and one hidden in section 0.
+                $references['cm0'] = $this->create_activity($course->id, 'forum', 0, true);
+                $references['cm1'] = $this->create_activity($course->id, 'book', 0, false);
+            } else {
+                // Add some activities to the course. One visible and one hidden in sections 0, 1 and 2.
+                $references['cm0'] = $this->create_activity($course->id, 'forum', 0, true);
+                $references['cm1'] = $this->create_activity($course->id, 'book', 0, false);
+                $references['cm2'] = $this->create_activity($course->id, 'assign', 1, true);
+                $references['cm3'] = $this->create_activity($course->id, 'book', 1, false);
+                $references['cm4'] = $this->create_activity($course->id, 'glossary', 2, true);
+                $references['cm5'] = $this->create_activity($course->id, 'page', 2, false);
+            }
         }
 
         if ($expectedexception) {
@@ -432,6 +435,7 @@ final class stateactions_test extends \advanced_testcase {
                 ],
                 'expectedresults' => [],
                 'expectedexception' => true,
+                'withcoursecontent' => false,
             ],
             "$role $format section_state section 0" => [
                 'format' => $format,
@@ -498,6 +502,7 @@ final class stateactions_test extends \advanced_testcase {
                 ],
                 'expectedresults' => [],
                 'expectedexception' => true,
+                'withcoursecontent' => false,
             ],
             "$role $format section_state using target section" => [
                 'format' => $format,
@@ -566,6 +571,7 @@ final class stateactions_test extends \advanced_testcase {
                 ],
                 'expectedresults' => [],
                 'expectedexception' => true,
+                'withcoursecontent' => false,
             ],
             "$role $format cm_state visible cm" => [
                 'format' => $format,
@@ -646,6 +652,7 @@ final class stateactions_test extends \advanced_testcase {
                 ],
                 'expectedresults' => [],
                 'expectedexception' => true,
+                'withcoursecontent' => false,
             ],
         ];
     }
