@@ -173,17 +173,14 @@ final class dml_read_replica_test extends \database_driver_testcase {
         $this->assertGreaterThan(1, $readsreplica);
         $this->assertNull($DB->get_dbhwrite());
 
-        $now = microtime(true);
         $handle = $DB->insert_record_raw('table', array('name' => 'blah'));
         $this->assertEquals('test_rw::test:test', $handle);
 
-        if (microtime(true) - $now < self::$dbreadonlylatency) {
-            $handle = $DB->get_records('table');
-            $this->assertEquals('test_rw::test:test', $handle);
-            $this->assertEquals($readsreplica, $DB->perf_get_reads_replica());
+        $handle = $DB->get_records('table');
+        $this->assertEquals('test_rw::test:test', $handle);
+        $this->assertEquals($readsreplica, $DB->perf_get_reads_replica());
 
-            sleep(1);
-        }
+        $DB->clock->bump();
 
         $handle = $DB->get_records('table');
         $this->assert_readonly_handle($handle);
@@ -238,7 +235,7 @@ final class dml_read_replica_test extends \database_driver_testcase {
         $this->assertEquals('test_rw::test:test', $handle);
         $this->assertEquals(0, $DB->perf_get_reads_replica());
 
-        sleep(1);
+        $DB->clock->bump();
 
         $handle = $DB->get_records('table');
         $this->assert_readonly_handle($handle);
@@ -300,38 +297,24 @@ final class dml_read_replica_test extends \database_driver_testcase {
 
         $this->assertNull($DB->get_dbhwrite());
 
-        $skip = false;
         $transaction = $DB->start_delegated_transaction();
-        $now = microtime(true);
         $handle = $DB->get_records_sql("SELECT * FROM {table}");
         // Use rw handle during transaction.
         $this->assertEquals('test_rw::test:test', $handle);
 
         $handle = $DB->insert_record_raw('table', array('name' => 'blah'));
-        // Introduce delay so we can check that table write timestamps
-        // are adjusted properly.
-        sleep(1);
+        // Advance time to check that table write timestamps are adjusted at commit.
+        $DB->clock->bump();
         $transaction->allow_commit();
-        // This condition should always evaluate true, however we need to
-        // safeguard from an unaccounted delay that can break this test.
-        if (microtime(true) - $now < 1 + self::$dbreadonlylatency) {
-            // Not enough time passed, use rw handle.
-            $handle = $DB->get_records_sql("SELECT * FROM {table}");
-            $this->assertEquals('test_rw::test:test', $handle);
+        // The replica latency starts at commit, so reads must still use the writer.
+        $handle = $DB->get_records_sql("SELECT * FROM {table}");
+        $this->assertEquals('test_rw::test:test', $handle);
 
-            // Make sure enough time passes.
-            sleep(1);
-        } else {
-            $skip = true;
-        }
+        $DB->clock->bump();
 
         // Exceeded latency time, use ro handle.
         $handle = $DB->get_records_sql("SELECT * FROM {table}");
         $this->assert_readonly_handle($handle);
-
-        if ($skip) {
-            $this->markTestSkipped("Delay too long to test write handle immediately after transaction");
-        }
     }
 
     /**
@@ -346,34 +329,20 @@ final class dml_read_replica_test extends \database_driver_testcase {
 
         $this->assertNull($DB->get_dbhwrite());
 
-        $skip = false;
-
         list($sql, $params, $ptype) = $DB->fix_sql_params("UPDATE {table} SET a = 1 WHERE id = 1");
-        $DB->with_query_start_end($sql, $params, SQL_QUERY_UPDATE, function ($dbh) use (&$now) {
-            sleep(1);
-            $now = microtime(true);
+        $DB->with_query_start_end($sql, $params, SQL_QUERY_UPDATE, function ($dbh) use ($DB) {
+            $DB->clock->bump();
         });
 
-        // This condition should always evaluate true, however we need to
-        // safeguard from an unaccounted delay that can break this test.
-        if (microtime(true) - $now < self::$dbreadonlylatency) {
-            // Not enough time passed, use rw handle.
-            $handle = $DB->get_records_sql("SELECT * FROM {table}");
-            $this->assertEquals('test_rw::test:test', $handle);
+        // The replica latency starts when the query finishes.
+        $handle = $DB->get_records_sql("SELECT * FROM {table}");
+        $this->assertEquals('test_rw::test:test', $handle);
 
-            // Make sure enough time passes.
-            sleep(1);
-        } else {
-            $skip = true;
-        }
+        $DB->clock->bump();
 
         // Exceeded latency time, use ro handle.
         $handle = $DB->get_records_sql("SELECT * FROM {table}");
         $this->assert_readonly_handle($handle);
-
-        if ($skip) {
-            $this->markTestSkipped("Delay too long to test write handle immediately after transaction");
-        }
     }
 
     /**
@@ -396,7 +365,7 @@ final class dml_read_replica_test extends \database_driver_testcase {
         $this->assertEquals('test_rw::test:test', $handle);
         $this->assertEquals($readsreplica, $DB->perf_get_reads_replica());
 
-        sleep($latency + 1);
+        $DB->clock->bump($latency + 1);
 
         // Past latency, reads should be routed back to the reader.
         $handle = $DB->get_records('table');
@@ -427,27 +396,19 @@ final class dml_read_replica_test extends \database_driver_testcase {
 
             $called = false;
             $transaction = $DB->start_delegated_transaction();
-            $now = microtime(true);
 
             $observers = [
                 [
                     'eventname'   => '\core_tests\event\unittest_executed',
-                    'callback'    => function (\core_tests\event\unittest_executed $event) use ($DB, $now, &$called) {
+                    'callback'    => function (\core_tests\event\unittest_executed $event) use ($DB, &$called) {
                         $called = true;
                         $this->assertFalse($DB->is_transaction_started());
 
-                        // This condition should always evaluate true, however we need to
-                        // safeguard from an unaccounted delay that can break this test.
-                        if (microtime(true) - $now < 1 + self::$dbreadonlylatency) {
-                            // Not enough time passed, use rw handle.
-                            $handle = $DB->get_records_sql_p("SELECT * FROM {table}");
-                            $this->assertEquals('test_rw::test:test', $handle);
+                        // The replica latency starts at commit, including for event observers.
+                        $handle = $DB->get_records_sql_p("SELECT * FROM {table}");
+                        $this->assertEquals('test_rw::test:test', $handle);
 
-                            // Make sure enough time passes.
-                            sleep(1);
-                        } else {
-                            $this->markTestSkipped("Delay too long to test write handle immediately after transaction");
-                        }
+                        $DB->clock->bump();
 
                         // Exceeded latency time, use ro handle.
                         $handle = $DB->get_records_sql_p("SELECT * FROM {table}");
@@ -463,9 +424,8 @@ final class dml_read_replica_test extends \database_driver_testcase {
             $this->assertEquals('test_rw::test:test', $handle);
 
             $handle = $DB->insert_record_raw('table', array('name' => 'blah'));
-            // Introduce delay so we can check that table write timestamps
-            // are adjusted properly.
-            sleep(1);
+            // Advance time to check that table write timestamps are adjusted at commit.
+            $DB->clock->bump();
             $event = \core_tests\event\unittest_executed::create([
                 'context' => \context_system::instance(),
                 'other' => ['sample' => 1]
