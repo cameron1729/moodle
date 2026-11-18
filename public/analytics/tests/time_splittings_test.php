@@ -287,10 +287,11 @@ final class time_splittings_test extends \advanced_testcase {
 
         // We now check how new ranges get added as time passes.
 
-        $fewsecsago = new \DateTime('-5 seconds');
+        $clock = $this->mock_clock_with_frozen();
+        $fewsecsago = $clock->now()->modify('-5 seconds');
         $params = array(
             'startdate' => $fewsecsago->getTimestamp(),
-            'enddate' => (new \DateTimeImmutable('+1 year'))->getTimestamp(),
+            'enddate' => $clock->now()->modify('+1 year')->getTimestamp(),
         );
         $course = $this->getDataGenerator()->create_course($params);
         $analysable = new \core_analytics\course($course);
@@ -305,15 +306,15 @@ final class time_splittings_test extends \advanced_testcase {
         $mostrecentrange = $seconds->get_most_recent_prediction_range();
         $mostrecentrange = reset($mostrecentrange);
 
-        // We wait for the next range to be added.
-        sleep(1);
+        // Advance the clock so the next range becomes available.
+        $clock->bump();
 
         // We set the analysable again so the time ranges are recalculated.
         $seconds->set_analysable($analysable);
 
         $newranges = $seconds->get_all_ranges();
         $nnewranges = count($newranges);
-        $nnewtrainingranges = $seconds->get_training_ranges();
+        $nnewtrainingranges = count($seconds->get_training_ranges());
         $newmostrecentrange = $seconds->get_most_recent_prediction_range();
         $newmostrecentrange = reset($newmostrecentrange);
         $this->assertGreaterThan($nranges, $nnewranges);
@@ -346,15 +347,15 @@ final class time_splittings_test extends \advanced_testcase {
         // Mimic the modelfirstanalyses caching in \core_analytics\analysis.
         $this->mock_cache_first_analysis_caching($modelid, $analysable->get_id(), end($ranges));
 
-        // We wait for the next range to be added.
-        sleep(1);
+        // Advance the clock so the next range becomes available.
+        $clock->bump();
 
         // We set the analysable again so the time ranges are recalculated.
         $upcomingseconds->set_analysable($analysable);
 
         $newranges = $upcomingseconds->get_all_ranges();
         $nnewranges = count($newranges);
-        $nnewtrainingranges = $upcomingseconds->get_training_ranges();
+        $nnewtrainingranges = count($upcomingseconds->get_training_ranges());
         $newmostrecentrange = $upcomingseconds->get_most_recent_prediction_range();
         $newmostrecentrange = reset($newmostrecentrange);
         $this->assertGreaterThan($nranges, $nnewranges);
