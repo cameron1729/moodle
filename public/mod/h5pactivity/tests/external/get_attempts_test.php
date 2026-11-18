@@ -31,15 +31,9 @@ final class get_attempts_test extends \core_external\tests\externallib_testcase 
      * Test the behaviour of get_attempts.
      *
      * @param int $grademethod the activity grading method
-     * @param string $loginuser the user which calls the webservice
-     * @param string|null $participant the user to get the data
-     * @param bool $createattempts if the student user has attempts created
-     * @param int|null $count the expected number of attempts returned (null for exception)
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('execute_data')]
-    public function test_execute(int $grademethod, string $loginuser, ?string $participant,
-            bool $createattempts, ?int $count): void {
-
+    public function test_execute(int $grademethod): void {
         $this->resetAfterTest();
         $this->setAdminUser();
 
@@ -47,36 +41,47 @@ final class get_attempts_test extends \core_external\tests\externallib_testcase 
         $activity = $this->getDataGenerator()->create_module('h5pactivity',
                 ['course' => $course, 'enabletracking' => 1, 'grademethod' => $grademethod]);
 
-        $manager = manager::create_from_instance($activity);
-        $cm = $manager->get_coursemodule();
-
-        // Prepare users: 1 teacher, 2 students, 1 unenroled user.
-        $users = [
-            'editingteacher' => $this->getDataGenerator()->create_and_enrol($course, 'editingteacher'),
-            'student' => $this->getDataGenerator()->create_and_enrol($course, 'student'),
-            'other' => $this->getDataGenerator()->create_and_enrol($course, 'student'),
-            'noenrolled' => $this->getDataGenerator()->create_user(),
-        ];
-
+        $cm = manager::create_from_instance($activity)->get_coursemodule();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $other = $this->getDataGenerator()->create_and_enrol($course, 'student');
+        $unenrolled = $this->getDataGenerator()->create_user();
         $generator = $this->getDataGenerator()->get_plugin_generator('mod_h5pactivity');
 
-        if ($createattempts) {
-            $user = $users['student'];
-            $params = ['cmid' => $cm->id, 'userid' => $user->id];
-            $generator->create_content($activity, $params);
-            $generator->create_content($activity, $params);
-        }
-
-        // Create another user with 2 attempts to validate no cross attempts are returned.
-        $user = $users['other'];
-        $params = ['cmid' => $cm->id, 'userid' => $user->id];
+        // Another student's attempts must stay out of the requested report.
+        $params = ['cmid' => $cm->id, 'userid' => $other->id];
         $generator->create_content($activity, $params);
         $generator->create_content($activity, $params);
 
-        // Execute external method.
-        $this->setUser($users[$loginuser]);
-        $userids = ($participant) ? [$users[$participant]->id] : [];
-        $checkuserid = ($participant) ? $users[$participant]->id : $users[$loginuser]->id;
+        $this->assert_attempts_report($activity, $teacher, $student, 0);
+        $this->assert_attempts_report($activity, $student, $student, 0);
+        $this->assert_attempts_report($activity, $student, $other, null);
+        $this->assert_attempts_report($activity, $teacher, $unenrolled, null);
+        $this->assert_attempts_report($activity, $student, $unenrolled, null);
+
+        $this->setAdminUser();
+        $params = ['cmid' => $cm->id, 'userid' => $student->id];
+        $generator->create_content($activity, $params);
+        $generator->create_content($activity, $params);
+
+        $this->assert_attempts_report($activity, $teacher, $student, 2);
+        $this->assert_attempts_report($activity, $student, $student, 2);
+        $this->assert_attempts_report($activity, $student, null, 2);
+    }
+
+    /**
+     * Check the attempt report returned for one viewer and participant.
+     *
+     * @param \stdClass $activity
+     * @param \stdClass $viewer
+     * @param \stdClass|null $participant Omit the participant to request the viewer's own report.
+     * @param int|null $count Expected number of attempts, or null when access should be denied.
+     */
+    private function assert_attempts_report(\stdClass $activity, \stdClass $viewer, ?\stdClass $participant, ?int $count): void {
+        $this->setUser($viewer);
+        $userids = $participant ? [$participant->id] : [];
+        $checkuserid = $participant->id ?? $viewer->id;
+        $grademethod = $activity->grademethod;
 
         $result = get_attempts::execute($activity->id, $userids);
         $result = external_api::clean_returnvalue(
@@ -108,7 +113,7 @@ final class get_attempts_test extends \core_external\tests\externallib_testcase 
             $this->assertArrayNotHasKey('scored', $userattempts);
         } else {
             $this->assertArrayHasKey('scored', $userattempts);
-            list($dbgrademethod, $title) = $manager->get_selected_attempt();
+            [$dbgrademethod, $title] = manager::create_from_instance($activity)->get_selected_attempt();
             $this->assertEquals($grademethod, $dbgrademethod);
             $this->assertEquals($grademethod, $userattempts['scored']['grademethod']);
             $this->assertEquals($title, $userattempts['scored']['title']);
@@ -139,134 +144,11 @@ final class get_attempts_test extends \core_external\tests\externallib_testcase 
      */
     public static function execute_data(): array {
         return [
-            // Teacher checking a user with attempts.
-            'Manual grade, Teacher asking participant with attempts' => [
-                manager::GRADEMANUAL, 'editingteacher', 'student', true, 2
-            ],
-            'Highest grade, Teacher asking participant with attempts' => [
-                manager::GRADEHIGHESTATTEMPT, 'editingteacher', 'student', true, 2
-            ],
-            'Average grade, Teacher asking participant with attempts' => [
-                manager::GRADEAVERAGEATTEMPT, 'editingteacher', 'student', true, 2
-            ],
-            'Last grade, Teacher asking participant with attempts' => [
-                manager::GRADELASTATTEMPT, 'editingteacher', 'student', true, 2
-            ],
-            'First grade, Teacher asking participant with attempts' => [
-                manager::GRADEFIRSTATTEMPT, 'editingteacher', 'student', true, 2
-            ],
-            // Teacher checking a user without attempts.
-            'Manual grade, Teacher asking participant without attempts' => [
-                manager::GRADEMANUAL, 'editingteacher', 'student', false, 0
-            ],
-            'Highest grade, Teacher asking participant without attempts' => [
-                manager::GRADEHIGHESTATTEMPT, 'editingteacher', 'student', false, 0
-            ],
-            'Average grade, Teacher asking participant without attempts' => [
-                manager::GRADEAVERAGEATTEMPT, 'editingteacher', 'student', false, 0
-            ],
-            'Last grade, Teacher asking participant without attempts' => [
-                manager::GRADELASTATTEMPT, 'editingteacher', 'student', false, 0
-            ],
-            'First grade, Teacher asking participant without attempts' => [
-                manager::GRADEFIRSTATTEMPT, 'editingteacher', 'student', false, 0
-            ],
-            // Student checking own attempts specifying userid.
-            'Manual grade, check same user attempts report with attempts' => [
-                manager::GRADEMANUAL, 'student', 'student', true, 2
-            ],
-            'Highest grade, check same user attempts report with attempts' => [
-                manager::GRADEHIGHESTATTEMPT, 'student', 'student', true, 2
-            ],
-            'Average grade, check same user attempts report with attempts' => [
-                manager::GRADEAVERAGEATTEMPT, 'student', 'student', true, 2
-            ],
-            'Last grade, check same user attempts report with attempts' => [
-                manager::GRADELASTATTEMPT, 'student', 'student', true, 2
-            ],
-            'First grade, check same user attempts report with attempts' => [
-                manager::GRADEFIRSTATTEMPT, 'student', 'student', true, 2
-            ],
-            // Student checking own attempts.
-            'Manual grade, check own attempts report with attempts' => [
-                manager::GRADEMANUAL, 'student', null, true, 2
-            ],
-            'Highest grade, check own attempts report with attempts' => [
-                manager::GRADEHIGHESTATTEMPT, 'student', null, true, 2
-            ],
-            'Average grade, check own attempts report with attempts' => [
-                manager::GRADEAVERAGEATTEMPT, 'student', null, true, 2
-            ],
-            'Last grade, check own attempts report with attempts' => [
-                manager::GRADELASTATTEMPT, 'student', null, true, 2
-            ],
-            'First grade, check own attempts report with attempts' => [
-                manager::GRADEFIRSTATTEMPT, 'student', null, true, 2
-            ],
-            // Student checking own report without attempts.
-            'Manual grade, check own attempts report without attempts' => [
-                manager::GRADEMANUAL, 'student', 'student', false, 0
-            ],
-            'Highest grade, check own attempts report without attempts' => [
-                manager::GRADEHIGHESTATTEMPT, 'student', 'student', false, 0
-            ],
-            'Average grade, check own attempts report without attempts' => [
-                manager::GRADEAVERAGEATTEMPT, 'student', 'student', false, 0
-            ],
-            'Last grade, check own attempts report without attempts' => [
-                manager::GRADELASTATTEMPT, 'student', 'student', false, 0
-            ],
-            'First grade, check own attempts report without attempts' => [
-                manager::GRADEFIRSTATTEMPT, 'student', 'student', false, 0
-            ],
-            // Student trying to get another user attempts.
-            'Manual grade, student trying to stalk another student' => [
-                manager::GRADEMANUAL, 'student', 'other', false, null
-            ],
-            'Highest grade, student trying to stalk another student' => [
-                manager::GRADEHIGHESTATTEMPT, 'student', 'other', false, null
-            ],
-            'Average grade, student trying to stalk another student' => [
-                manager::GRADEAVERAGEATTEMPT, 'student', 'other', false, null
-            ],
-            'Last grade, student trying to stalk another student' => [
-                manager::GRADELASTATTEMPT, 'student', 'other', false, null
-            ],
-            'First grade, student trying to stalk another student' => [
-                manager::GRADEFIRSTATTEMPT, 'student', 'other', false, null
-            ],
-            // Teacher trying to get a non enroled user attempts.
-            'Manual grade, teacher trying to get an non enrolled user attempts' => [
-                manager::GRADEMANUAL, 'editingteacher', 'noenrolled', false, null
-            ],
-            'Highest grade, teacher trying to get an non enrolled user attempts' => [
-                manager::GRADEHIGHESTATTEMPT, 'editingteacher', 'noenrolled', false, null
-            ],
-            'Average grade, teacher trying to get an non enrolled user attempts' => [
-                manager::GRADEAVERAGEATTEMPT, 'editingteacher', 'noenrolled', false, null
-            ],
-            'Last grade, teacher trying to get an non enrolled user attempts' => [
-                manager::GRADELASTATTEMPT, 'editingteacher', 'noenrolled', false, null
-            ],
-            'First grade, teacher trying to get an non enrolled user attempts' => [
-                manager::GRADEFIRSTATTEMPT, 'editingteacher', 'noenrolled', false, null
-            ],
-            // Student trying to get a non enroled user attempts.
-            'Manual grade, student trying to get an non enrolled user attempts' => [
-                manager::GRADEMANUAL, 'student', 'noenrolled', false, null
-            ],
-            'Highest grade, student trying to get an non enrolled user attempts' => [
-                manager::GRADEHIGHESTATTEMPT, 'student', 'noenrolled', false, null
-            ],
-            'Average grade, student trying to get an non enrolled user attempts' => [
-                manager::GRADEAVERAGEATTEMPT, 'student', 'noenrolled', false, null
-            ],
-            'Last grade, student trying to get an non enrolled user attempts' => [
-                manager::GRADELASTATTEMPT, 'student', 'noenrolled', false, null
-            ],
-            'First grade, student trying to get an non enrolled user attempts' => [
-                manager::GRADEFIRSTATTEMPT, 'student', 'noenrolled', false, null
-            ],
+            'Manual grade' => [manager::GRADEMANUAL],
+            'Highest grade' => [manager::GRADEHIGHESTATTEMPT],
+            'Average grade' => [manager::GRADEAVERAGEATTEMPT],
+            'Last grade' => [manager::GRADELASTATTEMPT],
+            'First grade' => [manager::GRADEFIRSTATTEMPT],
         ];
     }
 
