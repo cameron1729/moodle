@@ -55,6 +55,9 @@ class pgsql_native_moodle_database extends moodle_database {
     /** @var array $serverinfo cache */
     private $serverinfo = [];
 
+    /** @var array Results of individual table lookups during PHPUnit. */
+    private array $phpunittableexists = [];
+
     /** @var array $dbhcursor keep track of open cursors */
     private $dbhcursor = [];
 
@@ -271,6 +274,7 @@ class pgsql_native_moodle_database extends moodle_database {
             pg_close($this->pgsql);
             $this->pgsql = null;
         }
+        $this->phpunittableexists = [];
     }
 
     /**
@@ -419,6 +423,7 @@ class pgsql_native_moodle_database extends moodle_database {
         if ($usecache and $this->tables !== null) {
             return $this->tables;
         }
+        $this->phpunittableexists = [];
         $this->tables = array();
         $prefix = str_replace('_', '|_', $this->prefix);
         $sql = "SELECT c.relname
@@ -445,6 +450,59 @@ class pgsql_native_moodle_database extends moodle_database {
             pg_free_result($result);
         }
         return $this->tables;
+    }
+
+    /**
+     * Check one table without loading the whole catalogue for PHPUnit event validation.
+     *
+     * @internal
+     * @param string $table Unprefixed table name.
+     * @return bool Whether a regular table exists in the current or temporary schema.
+     */
+    public function phpunit_table_exists(string $table): bool {
+        if (!PHPUNIT_TEST) {
+            throw new coding_exception('This method is only available in PHPUnit tests.');
+        }
+        if ($this->tables !== null) {
+            return isset($this->tables[$table]);
+        }
+        if (array_key_exists($table, $this->phpunittableexists)) {
+            return $this->phpunittableexists[$table];
+        }
+
+        $name = $this->prefix . $table;
+        if (!preg_match('/\A[a-z][a-z0-9_]*\z/', $name)) {
+            // Preserve the existing lookup behaviour for unusual external identifiers.
+            return isset($this->get_tables()[$table]);
+        }
+        $sql = "SELECT c.relname
+                  FROM pg_catalog.pg_class c
+                  JOIN pg_catalog.pg_namespace ns ON ns.oid = c.relnamespace
+                 WHERE c.relname = $1
+                       AND c.relkind = 'r'
+                       AND (ns.nspname = current_schema() OR ns.oid = pg_my_temp_schema())
+                 LIMIT 1";
+        $this->query_start($sql, [$name], SQL_QUERY_AUX_READONLY);
+        $result = pg_query_params($this->pgsql, $sql, [$name]);
+        $this->query_end($result);
+        $exists = false;
+        if ($result) {
+            $row = pg_fetch_row($result);
+            // PostgreSQL's name parameter type can truncate overlong identifiers.
+            $exists = $row !== false && $row[0] === $name;
+            pg_free_result($result);
+        }
+        return $this->phpunittableexists[$table] = $exists;
+    }
+
+    /**
+     * Reset table-existence results with the existing database metadata lifecycle.
+     *
+     * @param array|null $tablenames Tables affected by this request.
+     */
+    public function reset_caches($tablenames = null) {
+        $this->phpunittableexists = [];
+        parent::reset_caches($tablenames);
     }
 
     /**
