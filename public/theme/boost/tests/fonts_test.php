@@ -32,6 +32,18 @@ use PHPUnit\Framework\Attributes\CoversNothing;
 #[CoversNothing]
 final class fonts_test extends \advanced_testcase {
     /**
+     * Check the default and Japanese font rules in the compiled editor stylesheet.
+     */
+    public function test_editor_font_rules(): void {
+        $this->resetAfterTest();
+        $css = theme_config::load('boost')->editor_scss_to_css();
+
+        $this->assert_default_font_stack($css);
+        $this->assert_japanese_font_stack($css);
+        $this->assert_japanese_rule_excludes_icons($css);
+    }
+
+    /**
      * Noto Sans must be reachable from the default font stack.
      *
      * Shipping the @font-face declarations is not enough on its own: unless the family is
@@ -45,12 +57,10 @@ final class fonts_test extends \advanced_testcase {
      *
      * The stack must also be flat, as a stack that names the right families is still dead
      * weight if the declaration itself is malformed.
+     *
+     * @param string $css Compiled editor stylesheet.
      */
-    public function test_font_stack_includes_noto_sans(): void {
-        $this->resetAfterTest();
-
-        $css = theme_config::load('boost')->editor_scss_to_css();
-
+    private function assert_default_font_stack(string $css): void {
         $this->assertSame(
             1,
             preg_match('/--bs-font-sans-serif:\s*([^;]+);/', $css, $matches),
@@ -75,12 +85,10 @@ final class fonts_test extends \advanced_testcase {
 
     /**
      * Noto Sans JP must be reachable, via :lang(ja) rather than --bs-font-sans-serif.
+     *
+     * @param string $css Compiled editor stylesheet.
      */
-    public function test_font_stack_includes_noto_sans_jp(): void {
-        $this->resetAfterTest();
-
-        $css = theme_config::load('boost')->editor_scss_to_css();
-
+    private function assert_japanese_font_stack(string $css): void {
         $this->assertSame(
             1,
             preg_match('/:lang\(ja\)[^{]*\{\s*font-family:\s*([^;]+);/', $css, $matches),
@@ -103,12 +111,10 @@ final class fonts_test extends \advanced_testcase {
 
     /**
      * The :lang(ja) rule must not apply to icon elements.
+     *
+     * @param string $css Compiled editor stylesheet.
      */
-    public function test_lang_ja_excludes_icon_elements(): void {
-        $this->resetAfterTest();
-
-        $css = theme_config::load('boost')->editor_scss_to_css();
-
+    private function assert_japanese_rule_excludes_icons(string $css): void {
         $this->assertSame(
             1,
             preg_match('/:lang\(ja\):not\(([^)]+)\)\s*\{/', $css, $matches),
