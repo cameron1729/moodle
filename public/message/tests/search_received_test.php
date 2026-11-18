@@ -111,7 +111,7 @@ final class search_received_test extends \advanced_testcase {
      * Indexing messages, with restricted contexts.
      */
     public function test_message_received_indexing_contexts(): void {
-        global $SITE;
+        global $DB, $SITE;
         require_once(__DIR__ . '/search_sent_test.php');
 
         $searcharea = \core_search\manager::get_search_area($this->messagereceivedareaid);
@@ -134,10 +134,10 @@ final class search_received_test extends \advanced_testcase {
         $message->notification = 0;
         $message->component = 'moodle';
         $message->name = 'instantmessage';
-        message_send($message);
+        $messageid = message_send($message);
 
-        // Ensure that ordering by timestamp will return in consistent order.
-        $this->waitForSecond();
+        // Give the messages distinct timestamps for consistent ordering.
+        $DB->set_field('messages', 'timecreated', time() - 1, ['id' => $messageid]);
 
         // Send second message in opposite direction.
         $message = new \core\message\message();

@@ -243,11 +243,15 @@ final class category_test extends \advanced_testcase {
     }
 
     public function test_update(): void {
+        global $DB;
+
         $category1 = core_course_category::create(array('name' => 'Cat1'));
-        $timecreated = $category1->timemodified;
+        $timecreated = time() - 1;
+        $DB->set_field('course_categories', 'timemodified', $timecreated, ['id' => $category1->id]);
+        \cache_helper::purge_by_event('changesincoursecat');
+        $category1 = core_course_category::get($category1->id);
         $this->assertSame('Cat1', $category1->name);
         $this->assertTrue(empty($category1->description));
-        $this->waitForSecond();
         $testdescription = 'This is cat 1 а также русский текст';
         $category1->update(array('description' => $testdescription));
         $this->assertSame($testdescription, $category1->description);

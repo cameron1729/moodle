@@ -891,14 +891,15 @@ final class enrollib_test extends advanced_testcase {
 
         $instance = $DB->get_record('enrol', ['id' => $instanceid], '*', MUST_EXIST);
         $manualplugin->enrol_user($instance, $user->id, $studentroleid, 0, 0, ENROL_USER_ACTIVE);
+        // Backdate the enrolment so an update must change its modification time.
+        $DB->set_field('user_enrolments', 'timemodified', time() - 1,
+            ['enrolid' => $instance->id, 'userid' => $user->id]);
         $userenrolorig = (int)$DB->get_field(
             'user_enrolments',
             'timemodified',
             ['enrolid' => $instance->id, 'userid' => $user->id],
             MUST_EXIST
         );
-        $this->waitForSecond();
-        $this->waitForSecond();
         $manualplugin->update_user_enrol($instance, $user->id, ENROL_USER_SUSPENDED);
         $userenrolpost = (int)$DB->get_field(
             'user_enrolments',
@@ -1661,7 +1662,10 @@ final class enrollib_test extends advanced_testcase {
      * Test last_time_enrolments_synced is recorded without "force" option for enrol_check_plugins.
      */
     public function test_last_time_enrolments_synced_is_set_if_not_forced(): void {
+        global $CFG;
+
         $this->resetAfterTest();
+        $CFG->enrolments_sync_interval = HOURSECS;
         $user = $this->getDataGenerator()->create_user();
 
         $this->assertNull(get_user_preferences('last_time_enrolments_synced', null, $user));
@@ -1669,7 +1673,9 @@ final class enrollib_test extends advanced_testcase {
         enrol_check_plugins($user, false);
         $firstrun = get_user_preferences('last_time_enrolments_synced', null, $user);
         $this->assertNotNull($firstrun);
-        sleep(1);
+        // Put the previous sync inside the configured interval.
+        $firstrun = time() - 1;
+        set_user_preference('last_time_enrolments_synced', $firstrun, $user);
 
         enrol_check_plugins($user, false);
         $secondrun = get_user_preferences('last_time_enrolments_synced', null, $user);
@@ -1692,7 +1698,9 @@ final class enrollib_test extends advanced_testcase {
         enrol_check_plugins($user, false);
         $firstrun = get_user_preferences('last_time_enrolments_synced', null, $user);
         $this->assertNotNull($firstrun);
-        sleep(2);
+        // Put the previous sync outside the configured interval.
+        $firstrun = time() - 2;
+        set_user_preference('last_time_enrolments_synced', $firstrun, $user);
 
         enrol_check_plugins($user, false);
         $secondrun = get_user_preferences('last_time_enrolments_synced', null, $user);

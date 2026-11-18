@@ -202,12 +202,16 @@ final class indicators_test extends \advanced_testcase {
         $this->assertEquals($indicator::get_min_value(), $values[$user2->id][0]);
 
         $beforecourseeventcreate = time();
-        sleep(1);
 
         $store->write(\logstore_standard\event\unittest_executed::create([
             'context' => $coursecontext1,
             'userid' => $user1->id,
         ]));
+        // Place the fixture after the cutoff so setup events in the same second are excluded.
+        $DB->set_field('logstore_standard_log', 'timecreated', $beforecourseeventcreate + 1, [
+            'contextid' => $coursecontext1->id,
+            'target' => 'unittest',
+        ]);
         list($values, $unused) = $indicator->calculate($sampleids, 'user');
         $this->assertEquals($indicator::get_max_value(), $values[$user1->id][0]);
         $this->assertEquals($indicator::get_min_value(), $values[$user2->id][0]);
@@ -259,12 +263,15 @@ final class indicators_test extends \advanced_testcase {
         $this->assertEquals($indicator::get_min_value(), $values[$user2->id][0]);
 
         $beforecourseeventcreate = time();
-        sleep(1);
 
         $store->write(\logstore_standard\event\unittest_executed::create([
             'context' => $activity1context,
             'userid' => $user1->id,
         ]));
+        $DB->set_field('logstore_standard_log', 'timecreated', $beforecourseeventcreate + 1, [
+            'contextid' => $activity1context->id,
+            'target' => 'unittest',
+        ]);
         list($values, $unused) = $indicator->calculate($sampleids, 'user');
         $this->assertEquals($indicator::get_max_value(), $values[$user1->id][0]);
         $this->assertEquals($indicator::get_min_value(), $values[$user2->id][0]);
