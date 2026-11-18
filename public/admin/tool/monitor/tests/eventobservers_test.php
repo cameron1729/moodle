@@ -357,6 +357,7 @@ final class eventobservers_test extends \advanced_testcase {
         global $USER;
 
         $this->resetAfterTest();
+        $clock = $this->mock_clock_with_frozen();
         $this->setAdminUser();
         $messagesink = $this->redirectMessages();
 
@@ -377,19 +378,22 @@ final class eventobservers_test extends \advanced_testcase {
         $subrecord->userid = $USER->id;
         $toolgenerator->create_subscription($subrecord);
 
+        // Restore event fixtures with timestamps matching the clock and pass them to the observer.
+        $eventdata = \mod_assign\event\course_module_instance_list_viewed::create_from_course($course)->get_data();
         for ($i = 0; $i < 7; $i++) {
-            // Now let us trigger 7 instances of the event.
-            $event = \mod_assign\event\course_module_instance_list_viewed::create_from_course($course);
-            $event->trigger();
-            $this->waitForSecond(); // Add a second delay, to prevent time collisions.
+            $eventdata['timecreated'] = $clock->time();
+            $event = \core\event\base::restore($eventdata, []);
+            eventobservers::process_event($event);
+            $clock->bump();
         }
         $this->run_adhock_tasks();
         $messages = $messagesink->get_messages();
         $this->assertCount(1, $messages); // There should be only one message not 3.
+        // Process three more events to complete the next group of five.
         for ($i = 0; $i < 3; $i++) {
-            // Now let us trigger 5 more instances of the event.
-            $event = \mod_assign\event\course_module_instance_list_viewed::create_from_course($course);
-            $event->trigger();
+            $eventdata['timecreated'] = $clock->time();
+            $event = \core\event\base::restore($eventdata, []);
+            eventobservers::process_event($event);
         }
 
         $this->run_adhock_tasks();
@@ -401,7 +405,8 @@ final class eventobservers_test extends \advanced_testcase {
      * Run adhoc tasks.
      */
     protected function run_adhock_tasks() {
-        while ($task = \core\task\manager::get_next_adhoc_task(time())) {
+        $clock = \core\di::get(\core\clock::class);
+        while ($task = \core\task\manager::get_next_adhoc_task($clock->time())) {
             $task->execute();
             \core\task\manager::adhoc_task_complete($task);
         }
