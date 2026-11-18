@@ -70,6 +70,21 @@ class postgres_sql_generator extends sql_generator {
     protected $std_strings = null;
 
     /**
+     * During PHPUnit, look up the table by name to avoid loading the full list.
+     *
+     * @param xmldb_table|string $table Table name or definition.
+     * @return bool Whether the table exists.
+     */
+    public function table_exists($table) {
+        if (PHPUNIT_TEST && $this->mdb instanceof pgsql_native_moodle_database) {
+            $tablename = is_string($table) ? $table : $table->getName();
+            return $this->temptables->is_temptable($tablename) || $this->mdb->phpunit_table_exists($tablename);
+        }
+
+        return parent::table_exists($table);
+    }
+
+    /**
      * Reset a sequence to the id field of a table.
      *
      * @param xmldb_table|string $table name of table or the table object.
