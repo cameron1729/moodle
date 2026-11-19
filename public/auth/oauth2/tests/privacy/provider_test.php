@@ -56,7 +56,7 @@ final class provider_test extends provider_testcase {
         $user = $this->getDataGenerator()->create_user();
         $this->assertEmpty(provider::get_contexts_for_userid($user->id));
 
-        $issuer = \core\oauth2\api::create_standard_issuer('google');
+        $issuer = \core\oauth2\api::init_standard_issuer('google')->create();
         $info = [];
         $info['username'] = 'gina';
         $info['email'] = 'gina@example.com';
@@ -76,7 +76,7 @@ final class provider_test extends provider_testcase {
      */
     public function test_export_user_data(): void {
         $user = $this->getDataGenerator()->create_user();
-        $issuer = \core\oauth2\api::create_standard_issuer('google');
+        $issuer = \core\oauth2\api::init_standard_issuer('google')->create();
         $info = [];
         $info['username'] = 'gina';
         $info['email'] = 'gina@example.com';
@@ -99,7 +99,7 @@ final class provider_test extends provider_testcase {
         global $DB;
 
         $user1 = $this->getDataGenerator()->create_user();
-        $issuer1 = \core\oauth2\api::create_standard_issuer('google');
+        $issuer1 = \core\oauth2\api::init_standard_issuer('google')->create();
         $info = [];
         $info['username'] = 'gina';
         $info['email'] = 'gina@example.com';
@@ -107,7 +107,7 @@ final class provider_test extends provider_testcase {
         $user1context = \context_user::instance($user1->id);
 
         $user2 = $this->getDataGenerator()->create_user();
-        $issuer2 = \core\oauth2\api::create_standard_issuer('microsoft');
+        $issuer2 = \core\oauth2\api::init_standard_issuer('microsoft')->create();
         $info = [];
         $info['username'] = 'jerry';
         $info['email'] = 'jerry@example.com';
@@ -139,7 +139,7 @@ final class provider_test extends provider_testcase {
         global $DB;
 
         $user1 = $this->getDataGenerator()->create_user();
-        $issuer1 = \core\oauth2\api::create_standard_issuer('google');
+        $issuer1 = \core\oauth2\api::init_standard_issuer('google')->create();
         $info = [];
         $info['username'] = 'gina';
         $info['email'] = 'gina@example.com';
@@ -147,7 +147,7 @@ final class provider_test extends provider_testcase {
         $user1context = \context_user::instance($user1->id);
 
         $user2 = $this->getDataGenerator()->create_user();
-        $issuer2 = \core\oauth2\api::create_standard_issuer('microsoft');
+        $issuer2 = \core\oauth2\api::init_standard_issuer('microsoft')->create();
         $info = [];
         $info['username'] = 'jerry';
         $info['email'] = 'jerry@example.com';
@@ -189,7 +189,7 @@ final class provider_test extends provider_testcase {
         provider::get_users_in_context($userlist);
         $this->assertCount(0, $userlist);
 
-        $issuer = \core\oauth2\api::create_standard_issuer('google');
+        $issuer = \core\oauth2\api::init_standard_issuer('google')->create();
         $info = [];
         $info['username'] = 'gina';
         $info['email'] = 'gina@example.com';
@@ -223,13 +223,13 @@ final class provider_test extends provider_testcase {
         $user2 = $this->getDataGenerator()->create_user();
         $usercontext2 = \context_user::instance($user2->id);
 
-        $issuer1 = \core\oauth2\api::create_standard_issuer('google');
+        $issuer1 = \core\oauth2\api::init_standard_issuer('google')->create();
         $info1 = [];
         $info1['username'] = 'gina1';
         $info1['email'] = 'gina@example1.com';
         \auth_oauth2\api::link_login($info1, $issuer1, $user1->id, false);
 
-        $issuer2 = \core\oauth2\api::create_standard_issuer('google');
+        $issuer2 = \core\oauth2\api::init_standard_issuer('google')->create();
         $info2 = [];
         $info2['username'] = 'gina2';
         $info2['email'] = 'gina@example2.com';
