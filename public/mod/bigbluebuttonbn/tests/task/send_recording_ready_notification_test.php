@@ -34,7 +34,6 @@ final class send_recording_ready_notification_test extends advanced_testcase {
      */
     public function test_recipients(): void {
         $this->resetAfterTest();
-        $this->preventResetByRollback();
 
         $generator = $this->getDataGenerator();
         $course = $generator->create_course();
@@ -71,6 +70,8 @@ final class send_recording_ready_notification_test extends advanced_testcase {
 
         $stub->set_instance_id($instancedata->id);
 
+        $this->preventResetByRollback();
+
         // Capture events.
         $sink = $this->redirectMessages();
 
@@ -93,7 +94,6 @@ final class send_recording_ready_notification_test extends advanced_testcase {
      */
     public function test_recipients_no_teacher(): void {
         $this->resetAfterTest();
-        $this->preventResetByRollback();
 
         $generator = $this->getDataGenerator();
         $course = $generator->create_course();
@@ -126,6 +126,8 @@ final class send_recording_ready_notification_test extends advanced_testcase {
 
         $stub->set_instance_id($instancedata->id);
 
+        $this->preventResetByRollback();
+
         // Capture events.
         $sink = $this->redirectMessages();
 
@@ -151,7 +153,6 @@ final class send_recording_ready_notification_test extends advanced_testcase {
         global $DB;
 
         $this->resetAfterTest();
-        $this->preventResetByRollback();
 
         $generator = $this->getDataGenerator();
         $course = $generator->create_course();
@@ -173,6 +174,8 @@ final class send_recording_ready_notification_test extends advanced_testcase {
             ->getMock();
 
         $stub->set_instance_id($instancedata->id);
+
+        $this->preventResetByRollback();
 
         // Capture events.
         $sink = $this->redirectMessages();
