@@ -157,7 +157,7 @@ abstract class grade_object {
      * @return mixed An object instance or false if not found
      */
     protected static function fetch_helper($table, $classname, $params) {
-        if ($instances = grade_object::fetch_all_helper($table, $classname, $params)) {
+        if ($instances = self::fetch_matching($table, $classname, $params, 'id ASC', 2)) {
             if (count($instances) > 1) {
                 // we should not tolerate any errors here - problems might appear later
                 throw new \moodle_exception('morethanonerecordinfetch', 'debug');
@@ -178,6 +178,20 @@ abstract class grade_object {
      * @return array|bool Array of object instances (sorted by $sortby) or false if not found
      */
     public static function fetch_all_helper($table, $classname, $params, string $sortby = 'id ASC') {
+        return self::fetch_matching($table, $classname, $params, $sortby, 0);
+    }
+
+    /**
+     * Fetch the matching grade objects, optionally limiting the result.
+     *
+     * @param string $table grade table
+     * @param string $classname class of the returned objects
+     * @param array|object $params field values to match
+     * @param string $sortby SQL sort order
+     * @param int $limitnum maximum rows to fetch, or zero for all
+     * @return array|false matching objects keyed by ID, or false when none match
+     */
+    private static function fetch_matching($table, $classname, $params, string $sortby, int $limitnum) {
         global $DB; // Need to introspect DB here.
 
         $instance = new $classname();
@@ -218,7 +232,7 @@ abstract class grade_object {
         }
 
         global $DB;
-        $rs = $DB->get_recordset_select($table, $wheresql, $newparams, $sortby);
+        $rs = $DB->get_recordset_select($table, $wheresql, $newparams, $sortby, '*', 0, $limitnum);
         //returning false rather than empty array if nothing found
         if (!$rs->valid()) {
             $rs->close();
