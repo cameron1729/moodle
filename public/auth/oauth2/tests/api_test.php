@@ -34,8 +34,8 @@ final class api_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
 
-        $issuer = \core\oauth2\api::create_standard_issuer('google');
-        \core\oauth2\api::create_standard_issuer('microsoft');
+        $issuer = \core\oauth2\api::init_standard_issuer('google')->create();
+        \core\oauth2\api::init_standard_issuer('microsoft')->create();
 
         $user = $this->getDataGenerator()->create_user();
         $info = [];
@@ -64,8 +64,8 @@ final class api_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
 
-        $issuer1 = \core\oauth2\api::create_standard_issuer('google');
-        $issuer2 = \core\oauth2\api::create_standard_issuer('microsoft');
+        $issuer1 = \core\oauth2\api::init_standard_issuer('google')->create();
+        $issuer2 = \core\oauth2\api::init_standard_issuer('microsoft')->create();
 
         $user1 = $this->getDataGenerator()->create_user();
         $info = [];
@@ -101,7 +101,7 @@ final class api_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
 
-        $issuer = \core\oauth2\api::create_standard_issuer('microsoft');
+        $issuer = \core\oauth2\api::init_standard_issuer('microsoft')->create();
 
         $info = [];
         $info['username'] = 'apple';
@@ -136,7 +136,7 @@ final class api_test extends \advanced_testcase {
         $this->resetAfterTest();
 
         $this->setAdminUser();
-        $issuer = \core\oauth2\api::create_standard_issuer('google');
+        $issuer = \core\oauth2\api::init_standard_issuer('google')->create();
 
         $user = $this->getDataGenerator()->create_user();
         $this->setUser($user);
@@ -180,7 +180,7 @@ final class api_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
 
-        $issuer = \core\oauth2\api::create_standard_issuer('google');
+        $issuer = \core\oauth2\api::init_standard_issuer('google')->create();
         $user = $this->getDataGenerator()->create_user();
 
         // Insert a linked login with an expired confirmation token.
@@ -207,7 +207,7 @@ final class api_test extends \advanced_testcase {
         $this->resetAfterTest();
 
         $this->setAdminUser();
-        $issuer = \core\oauth2\api::create_standard_issuer('google');
+        $issuer = \core\oauth2\api::init_standard_issuer('google')->create();
 
         $user = $this->getDataGenerator()->create_user();
 
@@ -255,7 +255,7 @@ final class api_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
 
-        $issuer = \core\oauth2\api::create_standard_issuer('microsoft');
+        $issuer = \core\oauth2\api::init_standard_issuer('microsoft')->create();
 
         $info = [];
         $info['username'] = 'apple';
@@ -290,7 +290,7 @@ final class api_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
 
-        $issuer = \core\oauth2\api::create_standard_issuer('microsoft');
+        $issuer = \core\oauth2\api::init_standard_issuer('microsoft')->create();
 
         $userinfo = [];
         $userinfo['username'] = 'apple';
@@ -326,7 +326,7 @@ final class api_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
 
-        $issuer = \core\oauth2\api::create_standard_issuer('google');
+        $issuer = \core\oauth2\api::init_standard_issuer('google')->create();
         $user = $this->getDataGenerator()->create_user();
 
         $userinfo = [
