@@ -9399,6 +9399,11 @@ function remove_dir($dir, $contentonly=false) {
         return true;
     }
 
+    if (!$contentonly && @rmdir($dir)) {
+        clearstatcache();
+        return true;
+    }
+
     if (!$contentonly) {
         // Start by renaming the directory; this will guarantee that other processes don't write to it
         // while it is in the process of being deleted.
