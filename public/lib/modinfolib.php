@@ -278,12 +278,11 @@ function rebuild_course_cache(int $courseid = 0, bool $clearonly = false, bool $
 
     core_courseformat\base::reset_course_cache($courseid);
 
-    $cachecoursemodinfo = cache::make('core', 'coursemodinfo');
     if (empty($courseid)) {
         // Clearing caches for all courses.
         increment_revision_number('course', 'cacherev', '');
         if (!$partialrebuild) {
-            $cachecoursemodinfo->purge();
+            cache::make('core', 'coursemodinfo')->purge();
         }
         // Clear memory static cache.
         modinfo::clear_instance_cache();
