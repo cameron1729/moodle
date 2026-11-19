@@ -51,7 +51,7 @@ final class sync_test extends \advanced_testcase {
         parent::tearDownAfterClass();
     }
 
-    protected function init_enrol_database() {
+    protected function init_enrol_database(bool $withfixtures = true) {
         global $DB, $CFG;
 
         // Discard error logs from AdoDB.
@@ -160,14 +160,23 @@ final class sync_test extends \advanced_testcase {
         set_config('newcourseidnumber', 'idnumber', 'enrol_database');
         set_config('newcoursecategory', 'category', 'enrol_database');
 
-        // Create some test users and courses.
-        for ($i = 1; $i <= 4; $i++) {
-            self::$courses[$i] = $this->getDataGenerator()->create_course(array('fullname' => 'Test course '.$i, 'shortname' => 'tc'.$i, 'idnumber' => 'courseid'.$i));
+        if (!$withfixtures) {
+            return;
         }
 
-        for ($i = 1; $i <= 10; $i++) {
-            self::$users[$i] = $this->getDataGenerator()->create_user(array('username' => 'username'.$i, 'idnumber' => 'userid'.$i, 'email' => 'user'.$i.'@example.com'));
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            for ($i = 1; $i <= 4; $i++) {
+                self::$courses[$i] = $this->getDataGenerator()->create_course(array('fullname' => 'Test course '.$i, 'shortname' => 'tc'.$i, 'idnumber' => 'courseid'.$i));
+            }
+
+            for ($i = 1; $i <= 10; $i++) {
+                self::$users[$i] = $this->getDataGenerator()->create_user(array('username' => 'username'.$i, 'idnumber' => 'userid'.$i, 'email' => 'user'.$i.'@example.com'));
+            }
+        } catch (\Throwable $e) {
+            $transaction->rollback($e);
         }
+        $transaction->allow_commit();
 
         foreach (get_all_roles() as $role) {
             self::$roles[$role->shortname] = $role;
@@ -805,7 +814,7 @@ final class sync_test extends \advanced_testcase {
 
         $this->resetAfterTest();
         $this->preventResetByRollback();
-        $this->init_enrol_database();
+        $this->init_enrol_database(withfixtures: false);
 
         $courseconfig = get_config('moodlecourse');
         $nextyear = (int) date('Y') + 1;
