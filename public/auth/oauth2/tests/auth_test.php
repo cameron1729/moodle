@@ -50,7 +50,7 @@ final class auth_test extends \advanced_testcase {
         $this->setAdminUser();
         $wantsurl = new \moodle_url('/');
 
-        $issuer = \core\oauth2\api::create_standard_issuer('microsoft');
+        $issuer = \core\oauth2\api::init_standard_issuer('microsoft')->create();
 
         $info = [];
         $info['username'] = 'apple';
