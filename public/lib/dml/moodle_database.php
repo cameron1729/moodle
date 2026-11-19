@@ -687,7 +687,7 @@ abstract class moodle_database {
 
         // Some checks performed under debugging only
         if (debugging()) {
-            $columns = $this->get_columns($table);
+            $columns = $this->get_query_columns($table);
             if (empty($columns)) {
                 // no supported columns means most probably table does not exist
                 throw new dml_exception('ddltablenotexist', $table);
@@ -1222,6 +1222,26 @@ abstract class moodle_database {
         }
 
         return $structure;
+    }
+
+    /**
+     * Get the column metadata needed to validate a query.
+     *
+     * @param string $table The table name.
+     * @return array Column names mapped to database_column_info objects.
+     */
+    protected function get_query_columns(string $table): array {
+        $usephpunitcache = PHPUNIT_TEST && get_class($this) === pgsql_native_moodle_database::class;
+
+        if ($usephpunitcache && isset($this->phpunitcolumns[$table])) {
+            $sameschema = !$this->phpunittransactionddl && $this->phpunitcolumnversion === self::$phpunitschemaversion;
+
+            if ($sameschema && !$this->temptables->is_temptable($table)) {
+                return $this->phpunitcolumns[$table];
+            }
+        }
+
+        return $this->get_columns($table);
     }
 
     /**
