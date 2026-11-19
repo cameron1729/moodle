@@ -41,6 +41,12 @@ use stdClass;
  */
 final class participants_search_test extends advanced_testcase {
 
+    protected function setUp(): void {
+        parent::setUp();
+        $this->resetAfterTest();
+        set_config('sendcoursewelcomemessage', ENROL_DO_NOT_SEND_EMAIL, 'enrol_manual');
+    }
+
     /**
      * Helper to convert a moodle_recordset to an array of records.
      *
@@ -86,7 +92,6 @@ final class participants_search_test extends advanced_testcase {
      * @return array
      */
     protected function create_and_enrol_users(stdClass $course, int $count, ?string $role = null): array {
-        $this->resetAfterTest(true);
         $users = [];
 
         for ($i = 0; $i < $count; $i++) {
@@ -752,8 +757,6 @@ final class participants_search_test extends advanced_testcase {
      * @dataProvider country_provider
      */
     public function test_country_filter(array $usersdata, array $countries, int $jointype, array $expectedusers): void {
-        $this->resetAfterTest();
-
         $course = $this->getDataGenerator()->create_course();
         $users = [];
 
@@ -3472,8 +3475,6 @@ final class participants_search_test extends advanced_testcase {
      * The test asserts the correct ordering of participants based on the sorting condition.
      */
     public function test_sort_participants(): void {
-        $this->resetAfterTest();
-
         $course = $this->getDataGenerator()->create_course();
         $coursecontext = context_course::instance($course->id);
 
