@@ -55,6 +55,30 @@ final class mail_test extends \advanced_testcase {
     /** @var \core\test\phpunit\event_sink */
     protected $eventsink;
 
+    /**
+     * Create a forum and its enrolled users before testing mail delivery.
+     *
+     * @param int $subscription subscription mode
+     * @param int $count number of enrolled users
+     * @return array the course, forum and users
+     */
+    private function create_forum_with_users(int $subscription, int $count): array {
+        global $DB;
+
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            $generator = $this->getDataGenerator();
+            $course = $generator->create_course(['numsections' => 0]);
+            $forum = $generator->create_module('forum', ['course' => $course->id, 'forcesubscribe' => $subscription]);
+            $users = $this->helper_create_users($course, $count);
+        } catch (\Throwable $e) {
+            $transaction->rollback($e);
+        }
+        $transaction->allow_commit();
+
+        return [$course, $forum, $users];
+    }
+
     public function setUp(): void {
         global $CFG;
         parent::setUp();
@@ -111,14 +135,7 @@ final class mail_test extends \advanced_testcase {
     public function test_cron_message_includes_courseid(): void {
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_FORCESUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_FORCESUBSCRIBE, 2);
 
         // Post a discussion to the forum.
         list($discussion, $post) = $this->helper_post_to_forum($forum, $author);
@@ -150,14 +167,8 @@ final class mail_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_FORCESUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create users enrolled in the course as students.
-        list($author, $recipient, $unconfirmed, $deleted) = $this->helper_create_users($course, 4);
+        [$course, $forum, [$author, $recipient, $unconfirmed, $deleted]] =
+            $this->create_forum_with_users(FORUM_FORCESUBSCRIBE, 4);
 
         // Make the third user unconfirmed (thence inactive) to make sure it does not break the notifications.
         $DB->set_field('user', 'confirmed', 0, ['id' => $unconfirmed->id]);
@@ -202,14 +213,7 @@ final class mail_test extends \advanced_testcase {
 
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_DISALLOWSUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_DISALLOWSUBSCRIBE, 2);
 
         // Post a discussion to the forum.
         list($discussion, $post) = $this->helper_post_to_forum($forum, $author);
@@ -239,14 +243,7 @@ final class mail_test extends \advanced_testcase {
 
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_DISALLOWSUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_DISALLOWSUBSCRIBE, 2);
 
         // A user with the manageactivities capability within the course can subscribe.
         $roleids = $DB->get_records_menu('role', null, '', 'shortname, id');
@@ -288,14 +285,7 @@ final class mail_test extends \advanced_testcase {
 
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_DISALLOWSUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_DISALLOWSUBSCRIBE, 2);
 
         // A user with the manageactivities capability within the course can subscribe.
         $roleids = $DB->get_records_menu('role', null, '', 'shortname, id');
@@ -330,14 +320,7 @@ final class mail_test extends \advanced_testcase {
     public function test_automatic(): void {
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_INITIALSUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_INITIALSUBSCRIBE, 2);
 
         // Post a discussion to the forum.
         list($discussion, $post) = $this->helper_post_to_forum($forum, $author);
@@ -411,14 +394,7 @@ final class mail_test extends \advanced_testcase {
     public function test_optional(): void {
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_CHOOSESUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_CHOOSESUBSCRIBE, 2);
 
         // Post a discussion to the forum.
         list($discussion, $post) = $this->helper_post_to_forum($forum, $author);
@@ -442,14 +418,7 @@ final class mail_test extends \advanced_testcase {
     public function test_automatic_with_unsubscribed_user(): void {
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_INITIALSUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_INITIALSUBSCRIBE, 2);
 
         // Unsubscribe the 'author' user from the forum.
         \mod_forum\subscriptions::unsubscribe_user($author->id, $forum);
@@ -476,14 +445,7 @@ final class mail_test extends \advanced_testcase {
     public function test_optional_with_subscribed_user(): void {
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_CHOOSESUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_CHOOSESUBSCRIBE, 2);
 
         // Subscribe the 'recipient' user from the forum.
         \mod_forum\subscriptions::subscribe_user($recipient->id, $forum);
@@ -510,14 +472,7 @@ final class mail_test extends \advanced_testcase {
     public function test_automatic_with_unsubscribed_discussion(): void {
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_INITIALSUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_INITIALSUBSCRIBE, 2);
 
         // Post a discussion to the forum.
         list($discussion, $post) = $this->helper_post_to_forum($forum, $author);
@@ -547,14 +502,7 @@ final class mail_test extends \advanced_testcase {
     public function test_optional_with_subscribed_discussion(): void {
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_CHOOSESUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_CHOOSESUBSCRIBE, 2);
 
         // Post a discussion to the forum.
         list($discussion, $post) = $this->helper_post_to_forum($forum, $author);
@@ -605,14 +553,7 @@ final class mail_test extends \advanced_testcase {
     public function test_optional_with_subscribed_discussion_and_post(): void {
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_CHOOSESUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_CHOOSESUBSCRIBE, 2);
 
         // Post a discussion to the forum.
         list($discussion, $post) = $this->helper_post_to_forum($forum, $author);
@@ -651,14 +592,7 @@ final class mail_test extends \advanced_testcase {
     public function test_automatic_with_subscribed_discussion_in_unsubscribed_forum(): void {
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_INITIALSUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_INITIALSUBSCRIBE, 2);
 
         // Post a discussion to the forum.
         list($discussion, $post) = $this->helper_post_to_forum($forum, $author);
@@ -709,14 +643,7 @@ final class mail_test extends \advanced_testcase {
     public function test_optional_with_unsubscribed_discussion_in_subscribed_forum(): void {
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_CHOOSESUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_CHOOSESUBSCRIBE, 2);
 
         // Post a discussion to the forum.
         list($discussion, $post) = $this->helper_post_to_forum($forum, $author);
@@ -904,14 +831,7 @@ final class mail_test extends \advanced_testcase {
     public function test_long_subject(): void {
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_FORCESUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create a user enrolled in the course as student.
-        list($author) = $this->helper_create_users($course, 1);
+        [$course, $forum, [$author]] = $this->create_forum_with_users(FORUM_FORCESUBSCRIBE, 1);
 
         // Post a discussion to the forum.
         $subject = 'This is the very long forum post subject that somebody was very kind of leaving, it is intended to check if long subject comes in mail correctly. Thank you.';
@@ -1227,14 +1147,7 @@ final class mail_test extends \advanced_testcase {
 
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_INITIALSUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_INITIALSUBSCRIBE, 2);
 
         // Post a discussion to the forum.
         list($discussion, $post) = $this->helper_post_to_forum($forum, $author);
@@ -1259,14 +1172,7 @@ final class mail_test extends \advanced_testcase {
 
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_INITIALSUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_INITIALSUBSCRIBE, 2);
 
         // Post a discussion to the forum.
         list($discussion, $post) = $this->helper_post_to_forum($forum, $author);
@@ -1300,14 +1206,7 @@ final class mail_test extends \advanced_testcase {
 
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_INITIALSUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_INITIALSUBSCRIBE, 2);
 
         // Create one users enrolled in the course as an editing teacher.
         list($editor) = $this->helper_create_users($course, 1, 'editingteacher');
@@ -1349,14 +1248,7 @@ final class mail_test extends \advanced_testcase {
 
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_INITIALSUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_INITIALSUBSCRIBE, 2);
 
         // Create one users enrolled in the course as an editing teacher.
         list($editor) = $this->helper_create_users($course, 1, 'editingteacher');
@@ -1400,14 +1292,7 @@ final class mail_test extends \advanced_testcase {
 
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_INITIALSUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_INITIALSUBSCRIBE, 2);
 
         // Create one users enrolled in the course as an editing teacher.
         list($editor) = $this->helper_create_users($course, 1, 'editingteacher');
@@ -1460,14 +1345,7 @@ final class mail_test extends \advanced_testcase {
 
         $this->resetAfterTest(true);
 
-        // Create a course, with a forum.
-        $course = $this->getDataGenerator()->create_course();
-
-        $options = array('course' => $course->id, 'forcesubscribe' => FORUM_INITIALSUBSCRIBE);
-        $forum = $this->getDataGenerator()->create_module('forum', $options);
-
-        // Create two users enrolled in the course as students.
-        list($author, $recipient) = $this->helper_create_users($course, 2);
+        [$course, $forum, [$author, $recipient]] = $this->create_forum_with_users(FORUM_INITIALSUBSCRIBE, 2);
 
         // Create one users enrolled in the course as an editing teacher.
         list($editor) = $this->helper_create_users($course, 1, 'editingteacher');

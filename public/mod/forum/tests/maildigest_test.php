@@ -112,30 +112,36 @@ final class maildigest_test extends \advanced_testcase {
         $return->forums = new \stdClass();
         $return->forumids = array();
 
-        // Create a user.
-        $user = $this->getDataGenerator()->create_user();
-        $return->user = $user;
+        $transaction = $DB->start_delegated_transaction();
+        try {
+            // Create a user.
+            $user = $this->getDataGenerator()->create_user();
+            $return->user = $user;
 
-        // Create courses to add the modules.
-        $return->courses->course1 = $this->getDataGenerator()->create_course();
+            // Create courses to add the modules.
+            $return->courses->course1 = $this->getDataGenerator()->create_course(['numsections' => 0]);
 
-        // Create forums.
-        $record = new \stdClass();
-        $record->course = $return->courses->course1->id;
-        $record->forcesubscribe = 1;
+            // Create forums.
+            $record = new \stdClass();
+            $record->course = $return->courses->course1->id;
+            $record->forcesubscribe = 1;
 
-        $return->forums->forum1 = $this->getDataGenerator()->create_module('forum', $record);
-        $return->forumsids[] = $return->forums->forum1->id;
+            $return->forums->forum1 = $this->getDataGenerator()->create_module('forum', $record);
+            $return->forumsids[] = $return->forums->forum1->id;
 
-        $return->forums->forum2 = $this->getDataGenerator()->create_module('forum', $record);
-        $return->forumsids[] = $return->forums->forum2->id;
+            $return->forums->forum2 = $this->getDataGenerator()->create_module('forum', $record);
+            $return->forumsids[] = $return->forums->forum2->id;
 
-        // Check the forum was correctly created.
-        list ($test, $params) = $DB->get_in_or_equal($return->forumsids);
+            // Check the forum was correctly created.
+            list ($test, $params) = $DB->get_in_or_equal($return->forumsids);
 
-        // Enrol the user in the courses.
-        // DataGenerator->enrol_user automatically sets a role for the user
-        $this->getDataGenerator()->enrol_user($return->user->id, $return->courses->course1->id);
+            // Enrol the user in the courses.
+            // DataGenerator->enrol_user automatically sets a role for the user
+            $this->getDataGenerator()->enrol_user($return->user->id, $return->courses->course1->id);
+        } catch (\Throwable $e) {
+            $transaction->rollback($e);
+        }
+        $transaction->allow_commit();
 
         return $return;
     }
