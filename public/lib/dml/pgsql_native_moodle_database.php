@@ -1351,7 +1351,7 @@ class pgsql_native_moodle_database extends moodle_database {
     public function insert_record($table, $dataobject, $returnid=true, $bulk=false) {
         $dataobject = (array)$dataobject;
 
-        $columns = $this->get_columns($table);
+        $columns = $this->get_query_columns($table);
         if (empty($columns)) {
             throw new dml_exception('ddltablenotexist', $table);
         }
@@ -1402,7 +1402,7 @@ class pgsql_native_moodle_database extends moodle_database {
             $chunksize = (int)$this->dboptions['bulkinsertsize'];
         }
 
-        $columns = $this->get_columns($table, true);
+        $columns = $this->get_query_columns($table);
 
         $fields = null;
         $count = 0;
@@ -1479,7 +1479,7 @@ class pgsql_native_moodle_database extends moodle_database {
     public function import_record($table, $dataobject) {
         $dataobject = (array)$dataobject;
 
-        $columns = $this->get_columns($table);
+        $columns = $this->get_query_columns($table);
         $cleaned = array();
 
         foreach ($dataobject as $field=>$value) {
@@ -1553,7 +1553,7 @@ class pgsql_native_moodle_database extends moodle_database {
     public function update_record($table, $dataobject, $bulk=false) {
         $dataobject = (array)$dataobject;
 
-        $columns = $this->get_columns($table);
+        $columns = $this->get_query_columns($table);
         $cleaned = array();
 
         foreach ($dataobject as $field=>$value) {
@@ -1592,7 +1592,7 @@ class pgsql_native_moodle_database extends moodle_database {
         $i = count($params)+1;
 
         // Get column metadata
-        $columns = $this->get_columns($table);
+        $columns = $this->get_query_columns($table);
         $column = $columns[$newfield];
 
         $normalisedvalue = $this->normalise_value($column, $newvalue);
