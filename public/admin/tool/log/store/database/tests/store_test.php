@@ -38,7 +38,6 @@ final class store_test extends \advanced_testcase {
     public function test_log_writing(bool $jsonformat): void {
         global $DB, $CFG;
         $this->resetAfterTest();
-        $this->preventResetByRollback(); // Logging waits till the transaction gets committed.
 
         // Apply JSON format system setting.
         set_config('jsonformat', $jsonformat ? 1 : 0, 'logstore_database');
@@ -98,6 +97,8 @@ final class store_test extends \advanced_testcase {
         } else {
             set_config('dbhandlesoptions', false, 'logstore_database');
         }
+
+        $this->preventResetByRollback(); // Logging waits till the transaction gets committed.
 
         // Enable logging plugin.
         set_config('enabled_stores', 'logstore_database', 'tool_log');
