@@ -961,6 +961,9 @@ class block_manager {
      * @return array Updated array
      */
     public function filter_nonexistent_blocks(array $blocks): array {
+        if (!array_filter($blocks)) {
+            return $blocks;
+        }
         $installed = array_fill_keys(
             array_map(fn($block) => $block->name, $this->get_installed_blocks()),
             true,
