@@ -522,7 +522,7 @@ class pgsql_native_moodle_database extends moodle_database {
                        AND (ns.nspname = current_schema() OR ns.oid = pg_my_temp_schema())
                  LIMIT 1";
         $this->query_start($sql, [$name], SQL_QUERY_AUX_READONLY);
-        $result = pg_query_params($this->pgsql, $sql, [$name]);
+        $result = $this->phpunit_query_reusing_plan($sql, [$name]);
         $this->query_end($result);
         $exists = false;
         if ($result) {
