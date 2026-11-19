@@ -55,7 +55,6 @@ final class provider_test extends provider_testcase {
         global $CFG;
         parent::setUp();
         $this->resetAfterTest();
-        $this->preventResetByRollback(); // Logging waits till the transaction gets committed.
 
         // Fake the settings, we will abuse the standard plugin table here...
         set_config('dbdriver', $CFG->dblibrary . '/' . $CFG->dbtype, 'logstore_database');
@@ -492,6 +491,8 @@ final class provider_test extends provider_testcase {
      * @return void
      */
     protected function enable_logging() {
+        $this->preventResetByRollback(); // Logging waits till the transaction gets committed.
+
         set_config('enabled_stores', 'logstore_database', 'tool_log');
         set_config('buffersize', 0, 'logstore_database');
         set_config('logguests', 1, 'logstore_database');
