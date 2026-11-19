@@ -223,7 +223,7 @@ function message_send(\core\message\message $eventdata) {
 
     // If the provider's component is disabled or the user can't receive messages from it, don't send the message.
     $isproviderallowed = false;
-    foreach (message_get_providers_for_user($eventdata->userto->id) as $provider) {
+    foreach (message_get_providers_for_user($eventdata->userto->id, $eventdata->name) as $provider) {
         if ($provider->component === $eventdata->component && $provider->name === $eventdata->name) {
             $isproviderallowed = true;
             break;
@@ -554,12 +554,13 @@ function message_set_default_message_preference($component, $messagename, $filep
  * Returns the active providers for the user specified, based on capability
  *
  * @param int $userid id of user
+ * @param string|null $name restrict the list to providers with this name
  * @return array An array of message providers
  */
-function message_get_providers_for_user($userid) {
+function message_get_providers_for_user($userid, ?string $name = null) {
     global $DB, $CFG;
 
-    $providers = get_message_providers();
+    $providers = get_message_providers($name);
 
     // Ensure user is not allowed to configure instantmessage if it is globally disabled.
     if (!$CFG->messaging) {
@@ -573,8 +574,8 @@ function message_get_providers_for_user($userid) {
 
     // If the component is an enrolment plugin, check it is enabled
     foreach ($providers as $providerid => $provider) {
-        list($type, $name) = core_component::normalize_component($provider->component);
-        if ($type == 'enrol' && !enrol_is_enabled($name)) {
+        list($type, $plugin) = core_component::normalize_component($provider->component);
+        if ($type == 'enrol' && !enrol_is_enabled($plugin)) {
             unset($providers[$providerid]);
         }
     }
