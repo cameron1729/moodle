@@ -94,6 +94,10 @@ final class messagelib_test extends \advanced_testcase {
         assign_capability('mod/quiz:emailwarnoverdue', CAP_ALLOW, $CFG->defaultfrontpageroleid, $frontpagecontext->id);
 
         $providers = message_get_providers_for_user($user->id);
+        $this->assertEquals(
+            array_filter($providers, static fn($provider) => $provider->name === 'confirmation'),
+            message_get_providers_for_user($user->id, 'confirmation'),
+        );
         $this->assertTrue($this->message_type_present('mod_forum', 'posts', $providers));
         $this->assertTrue($this->message_type_present('mod_quiz', 'confirmation', $providers));
         $this->assertTrue($this->message_type_present('mod_quiz', 'attempt_overdue', $providers));

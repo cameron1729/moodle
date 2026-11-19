@@ -378,14 +378,15 @@ function get_message_processors($ready = false, $reset = false, $resetonly = fal
  * Get all message providers, validate their plugin existance and
  * system configuration
  *
+ * @param string|null $name restrict the list to providers with this name
  * @return mixed $processors array of objects containing information on message processors
  */
-function get_message_providers() {
+function get_message_providers(?string $name = null) {
     global $CFG, $DB;
 
     $pluginman = core_plugin_manager::instance();
 
-    $providers = $DB->get_records('message_providers', null, 'name');
+    $providers = $DB->get_records('message_providers', $name === null ? null : ['name' => $name], 'name');
 
     // Remove all the providers whose plugins are disabled or don't exist
     foreach ($providers as $providerid => $provider) {
