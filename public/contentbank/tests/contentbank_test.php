@@ -229,7 +229,7 @@ final class contentbank_test extends advanced_testcase {
         }
 
         // Add some content to the content bank.
-        $filepath = $CFG->dirroot . '/h5p/tests/fixtures/filltheblanks.h5p';
+        $filepath = $CFG->dirroot . '/h5p/tests/fixtures/greeting-card.h5p';
         $generator = $this->getDataGenerator()->get_plugin_generator('core_contentbank');
         foreach ($contexts as $context) {
             $contextinstance = $existingcontexts[$context];
