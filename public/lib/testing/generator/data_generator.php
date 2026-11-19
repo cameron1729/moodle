@@ -239,7 +239,14 @@ EOD;
                 \core_message\api::MESSAGE_CONVERSATION_TYPE_SELF,
                 [$userid]
             );
-            \core_message\api::set_favourite_conversation($selfconversation->id, $userid);
+            if (isset($selfconversation->members)) {
+                $usercontext = \context_user::instance($userid);
+                $favourites = \core_favourites\service_factory::get_service_for_user_context($usercontext);
+                $favourites->create_favourite('core_message', 'message_conversations', $selfconversation->id, $usercontext);
+            } else {
+                // create_conversation() returned an existing conversation.
+                \core_message\api::set_favourite_conversation($selfconversation->id, $userid);
+            }
 
             // Save custom profile fields data.
             $hasprofilefields = array_filter($record, function($key){
