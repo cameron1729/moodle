@@ -1591,8 +1591,7 @@ function move_courses($courseids, $categoryid) {
         ));
         $event->trigger();
     }
-    fix_course_sortorder();
-    cache_helper::purge_by_event('changesincourse');
+    fix_course_sortorder(coursechanged: true);
 
     return true;
 }
@@ -1845,9 +1844,7 @@ function create_course($data, $editoroptions = NULL) {
 
     $course = course_get_format($newcourseid)->get_course();
 
-    fix_course_sortorder();
-    // purge appropriate caches in case fix_course_sortorder() did not change anything
-    cache_helper::purge_by_event('changesincourse');
+    fix_course_sortorder(coursechanged: true);
 
     // Trigger a course created event.
     $event = \core\event\course_created::create(array(
@@ -2755,8 +2752,7 @@ function course_change_sortorder_after_course($courseorid, $moveaftercourseid) {
         $DB->execute($sql, $params);
         $DB->set_field('course', 'sortorder', $moveaftercourse->sortorder + 1, array('id' => $course->id));
     }
-    fix_course_sortorder();
-    cache_helper::purge_by_event('changesincourse');
+    fix_course_sortorder(coursechanged: true);
     return true;
 }
 
