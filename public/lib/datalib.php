@@ -830,9 +830,10 @@ function get_courses_search($searchterms, $sort, $page, $recordsperpage, &$total
  * @uses MAX_COURSE_CATEGORIES
  * @uses SITEID
  * @uses CONTEXT_COURSE
+ * @param bool $coursechanged whether the caller has changed a course independently of its sort order
  * @return void
  */
-function fix_course_sortorder() {
+function fix_course_sortorder(bool $coursechanged = false) {
     global $DB, $SITE;
 
     //WARNING: this is PHP5 only code!
@@ -1025,6 +1026,11 @@ function fix_course_sortorder() {
             }
             $i++;
         }
+    }
+
+    if ($coursechanged) {
+        unset($cacheevents['changesincourse']);
+        $cacheevents['changesincourse'] = true;
     }
 
     // advise all caches that need to be rebuilt
