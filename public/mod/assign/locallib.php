@@ -1484,6 +1484,14 @@ class assign {
         // Special case for add_instance as the coursemodule has not been set yet.
         $instance = $this->get_instance();
 
+        $draftid = file_get_submitted_draft_itemid('introeditor');
+        if (!$instance->duedate && !$instance->gradingduedate) {
+            $DB->delete_records_select('event', 'modulename = ? AND instance = ? AND eventtype IN (?, ?)', [
+                'assign', $instance->id, ASSIGN_EVENT_TYPE_DUE, ASSIGN_EVENT_TYPE_GRADINGDUE,
+            ]);
+            return true;
+        }
+
         // Start with creating the event.
         $event = new stdClass();
         $event->modulename  = 'assign';
@@ -1493,26 +1501,14 @@ class assign {
         $event->instance  = $instance->id;
         $event->type = CALENDAR_EVENT_TYPE_ACTION;
 
-        // Convert the links to pluginfile. It is a bit hacky but at this stage the files
-        // might not have been saved in the module area yet.
-        $intro = $instance->intro;
-        if ($draftid = file_get_submitted_draft_itemid('introeditor')) {
-            $intro = file_rewrite_urls_to_pluginfile($intro, $draftid);
-        }
-
-        // We need to remove the links to files as the calendar is not ready
-        // to support module events with file areas.
-        $intro = strip_pluginfile_content($intro);
+        $event->description = ['text' => '', 'format' => $instance->introformat];
         if ($this->show_intro()) {
-            $event->description = array(
-                'text' => $intro,
-                'format' => $instance->introformat
-            );
-        } else {
-            $event->description = array(
-                'text' => '',
-                'format' => $instance->introformat
-            );
+            $intro = $instance->intro;
+            if ($draftid) {
+                $intro = file_rewrite_urls_to_pluginfile($intro, $draftid);
+            }
+            // Calendar events cannot use files from the assignment intro.
+            $event->description['text'] = strip_pluginfile_content($intro);
         }
 
         $eventtype = ASSIGN_EVENT_TYPE_DUE;
