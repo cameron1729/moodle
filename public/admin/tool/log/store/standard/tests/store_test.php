@@ -43,11 +43,12 @@ final class store_test extends \advanced_testcase {
         global $DB, $USER;
 
         $this->resetAfterTest();
-        $this->preventResetByRollback(); // Logging waits till the transaction gets committed.
 
         $this->setAdminUser();
         $realuserid = $USER->id;
         $user = self::getDataGenerator()->create_user();
+
+        $this->preventResetByRollback(); // Logging waits till the transaction gets committed.
 
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
         set_config('buffersize', 0, 'logstore_standard');
@@ -109,7 +110,6 @@ final class store_test extends \advanced_testcase {
     public function test_log_writing(bool $jsonformat): void {
         global $DB;
         $this->resetAfterTest();
-        $this->preventResetByRollback(); // Logging waits till the transaction gets committed.
 
         // Apply JSON format system setting.
         set_config('jsonformat', $jsonformat ? 1 : 0, 'logstore_standard');
@@ -129,6 +129,8 @@ final class store_test extends \advanced_testcase {
         $this->assertCount(0, $stores);
 
         // Enable logging plugin.
+        $this->preventResetByRollback(); // Logging waits till the transaction gets committed.
+
         set_config('enabled_stores', 'logstore_standard', 'tool_log');
         set_config('buffersize', 0, 'logstore_standard');
         set_config('logguests', 1, 'logstore_standard');
