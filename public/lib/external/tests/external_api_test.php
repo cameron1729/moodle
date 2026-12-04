@@ -468,6 +468,22 @@ final class external_api_test extends \advanced_testcase {
     }
 
     /**
+     * AJAX calls return execution errors to the batch loop and let function lookup failures escape it.
+     */
+    public function test_call_external_function_ajax_errors(): void {
+        $this->resetAfterTest();
+        $this->preventResetByRollback();
+
+        $response = external_api::call_external_function('core_get_string', [], ajaxonly: true, handleajaxerrors: true);
+        $this->assertTrue($response['error']);
+        $this->assertSame('invalidparameter', $response['exception']->errorcode);
+        $this->assertDebuggingCalled(debuglevel: DEBUG_MINIMAL);
+
+        $this->expectException(\dml_missing_record_exception::class);
+        external_api::call_external_function('unknown_external_function', [], ajaxonly: true, handleajaxerrors: true);
+    }
+
+    /**
      * Test verifying external API for a deprecated plugin type.
      *
      * @runInSeparateProcess
