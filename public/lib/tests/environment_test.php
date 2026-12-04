@@ -17,6 +17,7 @@
 namespace core;
 
 use core\tests\environment as environment_tester;
+use PHPUnit\Framework\Attributes\TestWith;
 
 /**
  * Tests for the \core\environment class.
@@ -81,10 +82,34 @@ final class environment_test extends \advanced_testcase {
     public static function composer_dependencies_provider(): array {
         return [
             'current' => [['package/test' => '2.0.0'], null],
-            'outdated' => [['package/test' => '1.0.0'], 'package/test (1.0.0 → 2.0.0)'],
+            'outdated' => [['package/test' => '1.0.0'], 'package/test (installed 1.0.0, required 2.0.0)'],
             'missing package' => [[], null],
             'Composer not installed' => [null, null],
         ];
+    }
+
+    /**
+     * Installed dependencies that cannot be verified should produce an environment error.
+     *
+     * @param string|null $lockfile Contents of composer.lock, or null to leave it missing
+     * @param string $message Expected diagnostic string identifier
+     */
+    #[TestWith([null, 'composerlockfileinvalid'])]
+    #[TestWith(['{', 'composerlockfileinvalid'])]
+    #[TestWith(['{"packages":[{"name":"package/test","version":"2.0.0"}]}', 'composerinstalledinvalid'])]
+    public function test_composer_dependencies_unverifiable(?string $lockfile, string $message): void {
+        $tempdir = make_request_directory();
+        $composer = new \core\tests\testable_composer($tempdir . '/vendor', $tempdir . '/composer.lock');
+        $composer->create_composer_installed_files();
+        if ($lockfile !== null) {
+            file_put_contents($tempdir . '/composer.lock', $lockfile);
+        }
+        \core\di::set(\core\composer::class, $composer);
+
+        $result = environment::check_composer_dependencies_current();
+        $this->assertNotNull($result);
+        $this->assertFalse($result->getStatus());
+        $this->assertSame($message, $result->getFeedbackStr());
     }
 
     public function test_composer_dev_installed(): void {

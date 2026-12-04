@@ -86,7 +86,7 @@ class composer {
 
         // If there are issues with the lockfile, the overall status is not current.
         if ($lockedpackages === null) {
-            $iscurrent = false;
+            return new status($this->is_installed(), false, []);
         }
 
         foreach ($lockedpackages as $package => $version) {
@@ -201,14 +201,14 @@ class composer {
      * Get packages defined in composer.lock.
      *
      * @return array|null An array of package names and their required versions from composer.lock, or null if the file
-     *                    does not exist or is invalid JSON.
+     *                    cannot be read or does not contain a valid package list.
      */
     protected function get_locked_packages(): ?array {
         if ($this->lockedpackages !== null) {
             return $this->lockedpackages;
         }
 
-        if (!file_exists($this->lockfilepath)) {
+        if (!is_readable($this->lockfilepath) || !is_file($this->lockfilepath)) {
             return $this->lockedpackages = null;
         }
 
@@ -220,17 +220,20 @@ class composer {
 
         $json = json_decode($contents, true);
 
-        if (!is_array($json)) {
+        if (!is_array($json['packages'] ?? null)) {
             return $this->lockedpackages = null;
         }
 
         $packages = [];
 
-        foreach ($json['packages'] ?? [] as $package) {
+        foreach ($json['packages'] as $package) {
             // Skip invalid composer.lock entries (missing name or version).
             // Lockfile validation is outside the scope of this API; data is processed on a best-effort basis.
             if (empty($package['name']) || empty($package['version'])) {
                 continue;
+            }
+            if (!is_string($package['name']) || !is_string($package['version'])) {
+                return null;
             }
 
             // Strip leading 'v' from version.
@@ -256,7 +259,7 @@ class composer {
      * Get the installed package versions.
      *
      * @return array The installed package versions, keyed by package name.
-     * @throws \Exception If the Moodle root package is not found in the installed metadata.
+     * @throws \UnexpectedValueException If the Moodle root package is not found in the installed metadata.
      */
     private function get_installed_versions(): array {
         if ($this->installedversions !== null) {
@@ -268,7 +271,7 @@ class composer {
             return $this->installedversions = [];
         }
 
-        $data = \Composer\InstalledVersions::getAllRawData();
+        $data = class_exists(\Composer\InstalledVersions::class) ? \Composer\InstalledVersions::getAllRawData() : [];
         $rootinstallpath = realpath($this->vendordir . '/..');
 
         foreach ($data as $package) {
@@ -296,7 +299,8 @@ class composer {
 
         // If we land here, the Moodle root package was not found in the installed metadata. This likely means that a
         // different Composer installation is active.
-        throw new \Exception("The Moodle root package ('moodle/moodle') was not found in the active Composer " .
+        throw new \UnexpectedValueException(
+            "The Moodle root package ('moodle/moodle') was not found in the active Composer " .
             "installed package metadata. This may indicate that a different Composer installation is active."
         );
     }
