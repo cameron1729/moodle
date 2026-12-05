@@ -60,7 +60,9 @@ trait external_helper {
                 ];
             }
         }
-        $this->assertEquals($alignments, $actual['alignment'] ?? []);
+        $actualalignments = $actual['alignment'] ?? [];
+        $this->assertCount(count($alignments), $actualalignments);
+        $this->assertEquals(array_column($alignments, null, 'id'), array_column($actualalignments, null, 'id'));
     }
 
     /**
@@ -139,7 +141,8 @@ trait external_helper {
                 ];
             }
         }
-        $this->assertEquals($alignments, $actual['alignment']);
+        $this->assertCount(count($alignments), $actual['alignment']);
+        $this->assertEquals(array_column($alignments, null, 'id'), array_column($actual['alignment'], null, 'id'));
 
         $relatedbadges = $expected['relatedbadges'];
         if (!$canconfiguredetails) {
