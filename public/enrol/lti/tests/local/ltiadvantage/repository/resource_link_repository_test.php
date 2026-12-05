@@ -70,7 +70,7 @@ final class resource_link_repository_test extends \advanced_testcase {
         );
         $resourcelink->add_names_and_roles_service(
             new \moodle_url('https://lms.example.com/context/24/memberships'),
-            [1.0, 2.0]
+            ['1.0', '2.0']
         );
 
         return $resourcelink;
