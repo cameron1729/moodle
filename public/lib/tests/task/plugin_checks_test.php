@@ -48,7 +48,7 @@ final class plugin_checks_test extends \core\tests\plugin_checks_testcase {
         foreach ($tasks as $task) {
             /** @var class-string<\core\task\task_base> $taskclassname */
             $taskclassname = $task['classname'];
-            $t = new $taskclassname();
+            $t = \core\di::make($taskclassname);
             $this->assertIsString($t->get_name());
         }
     }
