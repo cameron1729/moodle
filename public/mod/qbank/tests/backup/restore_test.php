@@ -152,9 +152,12 @@ final class restore_test extends \advanced_testcase {
         $qbank2context = module::instance($qbank2->id);
         [$qbank2questionids, $qbank2questions] = $this->get_questions_in_default_category($qbank2context->id);
         $this->assertCount(4, $qbank2questions);
-        foreach ($qbank2questions as $key => $qbank2question) {
+        $this->assertEqualsCanonicalizing(
+            array_column($qbank1questions, 'questiontext'),
+            array_column($qbank2questions, 'questiontext'),
+        );
+        foreach ($qbank2questions as $qbank2question) {
             $this->assertNotContains((int) $qbank2question->id, $qbank1questionids);
-            $this->assertEquals($qbank2question->questiontext, $qbank1questions[$key]->questiontext);
             if ($qbank2question->parent != 0) {
                 // Check that child questions are linked to the parent in the same qbank.
                 $this->assertNotContains((int) $qbank2question->parent, $qbank1questionids);
