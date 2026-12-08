@@ -37,9 +37,10 @@ if (isset($_SERVER['REMOTE_ADDR'])) {
     exit(1);
 }
 
-// Force OPcache reset if used, we do not want any stale caches
-// when preparing test environment.
-if (function_exists('opcache_reset')) {
+if (ini_get('opcache.file_cache')) {
+    // Resetting OPcache with a file cache can exhaust memory when loading language files (php-src#9812).
+    ini_set('opcache.enable', 0);
+} else if (function_exists('opcache_reset')) {
     opcache_reset();
 }
 
