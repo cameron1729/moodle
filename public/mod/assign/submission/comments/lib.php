@@ -44,7 +44,7 @@ function assignsubmission_comments_comment_validate(stdClass $options) {
 
     require_once($CFG->dirroot . '/mod/assign/locallib.php');
     static $assignment = null;
-    if (is_null($assignment) || $assignment->get_context() != $context) {
+    if (is_null($assignment) || $assignment->get_context() !== $context) {
         $assignment = new assign($context, null, null);
     }
 
@@ -75,7 +75,7 @@ function assignsubmission_comments_comment_permissions(stdClass $options) {
 
     require_once($CFG->dirroot . '/mod/assign/locallib.php');
     static $assignment = null;
-    if (is_null($assignment) || $assignment->get_context() != $context) {
+    if (is_null($assignment) || $assignment->get_context() !== $context) {
         $assignment = new assign($context, null, null);
     }
 
