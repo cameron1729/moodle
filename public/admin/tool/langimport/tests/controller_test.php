@@ -35,7 +35,9 @@ final class controller_test extends \advanced_testcase {
     #[\PHPUnit\Framework\Attributes\DataProvider('uninstall_lang_invalid_provider')]
     public function test_uninstall_lang_invalid(string $lang): void {
         global $CFG;
+        require_once($CFG->libdir . '/filelib.php');
 
+        \curl::mock_response('');
         $controller = new controller();
         $this->assertFalse($controller->uninstall_language($lang));
         $this->assertFileExists("{$CFG->dataroot}/lang");
