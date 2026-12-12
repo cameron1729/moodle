@@ -336,11 +336,15 @@ final class api_test extends \advanced_testcase {
         $this->assertCount(6, $competenciesfr2);
 
         // Test the related competencies.
-        reset($competenciesfr1);
-        $compduplicated1 = current($competenciesfr1);
+        $compduplicated1 = competency::get_record([
+            'competencyframeworkid' => $frameworkduplicated1->get('id'),
+            'idnumber' => $competency1->get('idnumber'),
+        ], MUST_EXIST);
         $relatedcompetencies = $compduplicated1->get_related_competencies();
-        $comprelated = current($relatedcompetencies);
-        $this->assertEquals($comprelated->get('idnumber'), $competency2->get('idnumber'));
+        $this->assertCount(1, $relatedcompetencies);
+        $comprelated = reset($relatedcompetencies);
+        $this->assertSame($competency2->get('idnumber'), $comprelated->get('idnumber'));
+        $this->assertEquals($frameworkduplicated1->get('id'), $comprelated->get('competencyframeworkid'));
 
         // Check if config rule have been ported correctly.
         $competency4duplicated = competency::get_record(array(
