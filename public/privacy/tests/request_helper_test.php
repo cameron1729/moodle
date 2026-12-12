@@ -37,7 +37,7 @@ use \core_privacy\local\request\writer;
  * @license     http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\core_privacy\local\request\helper::class)]
-final class request_helper_test extends advanced_testcase {
+final class request_helper_test extends \core_privacy\tests\provider_testcase {
     /**
      * Test that basic module data is returned.
      */
