@@ -23,17 +23,18 @@ namespace theme_boost;
  * @copyright 2016 onwards Ankit Agarwal
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(\core\output\theme_config::class)]
 final class scss_test extends \advanced_testcase {
     /**
-     * Test that boost can be compiled using SassC (the defacto implemention).
+     * Test that Boost can be compiled using Dart Sass.
      */
-    public function test_scss_compilation_with_sassc(): void {
-        if (!defined('PHPUNIT_PATH_TO_SASSC')) {
-            $this->markTestSkipped('Path to SassC not provided');
+    public function test_scss_compilation_with_dart_sass(): void {
+        if (!defined('PHPUNIT_PATH_TO_DART_SASS')) {
+            $this->markTestSkipped('Path to Dart Sass not provided');
         }
 
         $this->resetAfterTest();
-        set_config('pathtosassc', PHPUNIT_PATH_TO_SASSC);
+        set_config('pathtodartsass', PHPUNIT_PATH_TO_DART_SASS);
 
         $this->assertNotEmpty(
             \theme_config::load('boost')->get_css_content_debug('scss', null, null)

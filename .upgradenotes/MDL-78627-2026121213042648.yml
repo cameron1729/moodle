@@ -1,0 +1,9 @@
+issueNumber: MDL-78627
+notes:
+  core:
+    - type: changed
+      message: >-
+        The experimental setting `pathtosassc` has been replaced by `pathtodartsass`.
+        Moodle uses its built-in PHP compiler until you set the path to the Dart Sass
+        `sass` executable. For PHPUnit tests, replace `PHPUNIT_PATH_TO_SASSC` with
+        `PHPUNIT_PATH_TO_DART_SASS` and update the path.

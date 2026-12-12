@@ -245,8 +245,13 @@ final class dark_focus_contrast_test extends \advanced_testcase {
             $hex = strlen($matches[1]) === 3 ? preg_replace('/(.)/', '$1$1', $matches[1]) : $matches[1];
             return [hexdec(substr($hex, 0, 2)), hexdec(substr($hex, 2, 2)), hexdec(substr($hex, 4, 2)), 1.0];
         }
-        if (preg_match('/^rgba?\(\s*([\d.]+)\s*,\s*([\d.]+)\s*,\s*([\d.]+)\s*(?:,\s*([\d.]+)\s*)?\)$/', $colour, $matches)) {
-            return [(float) $matches[1], (float) $matches[2], (float) $matches[3], (float) ($matches[4] ?? 1)];
+        $pattern = '/^rgba?\(\s*([\d.]+%?)\s*,\s*([\d.]+%?)\s*,\s*([\d.]+%?)\s*(?:,\s*([\d.]+)\s*)?\)$/';
+        if (preg_match($pattern, $colour, $matches)) {
+            // Dart Sass can express RGB channels as percentages.
+            $channel = static fn(string $value): float => str_ends_with($value, '%')
+                ? (float) $value * 255 / 100
+                : (float) $value;
+            return [$channel($matches[1]), $channel($matches[2]), $channel($matches[3]), (float) ($matches[4] ?? 1)];
         }
         $this->fail("Unexpected colour format: {$colour}");
     }

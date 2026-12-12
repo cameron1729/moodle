@@ -2507,5 +2507,13 @@ function xmldb_main_upgrade($oldversion) {
         upgrade_main_savepoint(true, 2026112400.01);
     }
 
+    if ($oldversion < 2026121200.00) {
+        // Dart Sass requires a different executable.
+        unset_config('pathtosassc');
+
+        // Main savepoint reached.
+        upgrade_main_savepoint(true, 2026121200.00);
+    }
+
     return true;
 }

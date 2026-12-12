@@ -99,9 +99,7 @@ class core_scss extends \ScssPhp\ScssPhp\Compiler {
     }
 
     /**
-     * Compile scss.
-     *
-     * Overrides ScssPHP's implementation, using the SassC compiler if it is available.
+     * Compile SCSS using Dart Sass if configured, falling back to scssphp.
      *
      * @param string $code SCSS to compile.
      * @param string $path Path to SCSS to compile.
@@ -111,34 +109,28 @@ class core_scss extends \ScssPhp\ScssPhp\Compiler {
     public function compile($code, $path = null) {
         global $CFG;
 
-        $pathtosassc = trim($CFG->pathtosassc ?? '');
+        $pathtodartsass = trim($CFG->pathtodartsass ?? '');
+        if (is_file($pathtodartsass) && is_executable($pathtodartsass)) {
+            $command = [$pathtodartsass, '--stdin', '--no-source-map', '--no-error-css'];
+            foreach ($this->importPaths as $importpath) {
+                $command[] = '--load-path=' . $importpath;
+            }
 
-        if (!empty($pathtosassc) && is_executable($pathtosassc) && !is_dir($pathtosassc)) {
-            $process = proc_open(
-                $pathtosassc . ' -I' . implode(':', $this->importPaths) . ' -s',
-                [
-                    ['pipe', 'r'], // Set the process stdin pipe to read mode.
-                    ['pipe', 'w'], // Set the process stdout pipe to write mode.
-                    ['pipe', 'w'] // Set the process stderr pipe to write mode.
-                ],
-                $pipes // Pipes become available in $pipes (pass by reference).
-            );
+            // Dart Sass can fill a stderr pipe with deprecation warnings before it writes any CSS.
+            $stderr = tmpfile();
+            $process = $stderr ? proc_open($command, [['pipe', 'r'], ['pipe', 'w'], $stderr], $pipes) : false;
             if (is_resource($process)) {
-                fwrite($pipes[0], $code); // Write the raw scss to the sassc process stdin.
+                fwrite($pipes[0], $code);
                 fclose($pipes[0]);
 
                 $stdout = stream_get_contents($pipes[1]);
-                $stderr = stream_get_contents($pipes[2]);
-
                 fclose($pipes[1]);
-                fclose($pipes[2]);
 
-                // The proc_close function returns the process exit status. Anything other than 0 is bad.
                 if (proc_close($process) !== 0) {
-                    throw new coding_exception($stderr);
+                    rewind($stderr);
+                    throw new coding_exception(stream_get_contents($stderr));
                 }
 
-                // Compiled CSS code will be available from stdout.
                 return $stdout;
             }
         }

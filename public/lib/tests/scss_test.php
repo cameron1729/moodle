@@ -26,6 +26,7 @@ use core_scss;
  * @copyright 2016 onwards Ankit Agarwal
  * @license   http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
+#[\PHPUnit\Framework\Attributes\CoversClass(core_scss::class)]
 final class scss_test extends \advanced_testcase {
 
     /**
@@ -64,7 +65,7 @@ final class scss_test extends \advanced_testcase {
     }
 
     /**
-     * Test cases for SassC compilation.
+     * Test cases for Dart Sass compilation.
      */
     public static function scss_compilation_provider(): array {
         return [
@@ -79,7 +80,8 @@ final class scss_test extends \advanced_testcase {
                 'expected' => <<<CSS
 body {
   font: 100% Helvetica, sans-serif;
-  color: #333; }
+  color: #333;
+}
 
 CSS
             ],
@@ -103,15 +105,16 @@ CSS
 nav ul {
   margin: 0;
   padding: 0;
-  list-style: none; }
-
+  list-style: none;
+}
 nav li {
-  display: inline-block; }
-
+  display: inline-block;
+}
 nav a {
   display: block;
   padding: 6px 12px;
-  text-decoration: none; }
+  text-decoration: none;
+}
 
 CSS
             ]
@@ -126,20 +129,20 @@ CSS
     }
 
     /**
-     * Test that we can use the SassC compiler if it's provided.
+     * Test that we can use Dart Sass if provided.
      *
      * @param string $scss The raw scss to compile.
      * @param string $expected The expected CSS output.
      */
     #[\PHPUnit\Framework\Attributes\DataProvider('scss_compilation_provider')]
-    public function test_scss_compilation_with_sassc($scss, $expected): void {
-        if (!defined('PHPUNIT_PATH_TO_SASSC')) {
-            $this->markTestSkipped('Path to SassC not provided');
+    public function test_scss_compilation_with_dart_sass(string $scss, string $expected): void {
+        if (!defined('PHPUNIT_PATH_TO_DART_SASS')) {
+            $this->markTestSkipped('Path to Dart Sass not provided');
         }
 
         $this->resetAfterTest();
-        set_config('pathtosassc', PHPUNIT_PATH_TO_SASSC);
+        set_config('pathtodartsass', PHPUNIT_PATH_TO_DART_SASS);
         $compiler = new core_scss();
-        $this->assertSame($compiler->compile($scss), $expected);
+        $this->assertSame($expected, $compiler->compile($scss));
     }
 }

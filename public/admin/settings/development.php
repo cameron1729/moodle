@@ -13,7 +13,14 @@ if ($hassiteconfig) { // Speedup for non-admins, add all caps used on this page.
 
     $temp->add(new admin_setting_configcheckbox('dndallowtextandlinks', new lang_string('dndallowtextandlinks', 'admin'), new lang_string('configdndallowtextandlinks', 'admin'), 0));
 
-    $temp->add(new admin_setting_configexecutable('pathtosassc', new lang_string('pathtosassc', 'admin'), new lang_string('pathtosassc_help', 'admin'), ''));
+    $setting = new admin_setting_configexecutable(
+        'pathtodartsass',
+        new lang_string('pathtodartsass', 'admin'),
+        new lang_string('pathtodartsass_help', 'admin'),
+        '',
+    );
+    $setting->set_updatedcallback('theme_reset_all_caches');
+    $temp->add($setting);
 
     $temp->add(new admin_setting_configcheckbox('contextlocking', new lang_string('contextlocking', 'core_admin'),
         new lang_string('contextlocking_desc', 'core_admin'), 0));
