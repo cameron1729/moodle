@@ -104,7 +104,7 @@ final class linked_login_test extends advanced_testcase {
         global $DB;
 
         $this->setAdminUser();
-        $issuer = \core\oauth2\api::create_standard_issuer('google');
+        $issuer = \core\oauth2\api::init_standard_issuer('google')->create();
         $user = $this->getDataGenerator()->create_user();
 
         $confirmed = 0;
