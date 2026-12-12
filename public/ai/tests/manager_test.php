@@ -1061,6 +1061,9 @@ final class manager_test extends \advanced_testcase {
                 config: $config,
         );
 
+        ['mock' => $mock] = $this->get_mocked_http_client();
+        $mock->append(new \GuzzleHttp\Psr7\Response(401, [], '{"error":{"message":"Invalid API key"}}'));
+
         // We're working with a private method here, so we need to use reflection.
         $method = new \ReflectionMethod($manager, 'call_action_provider');
         $actionresult = $method->invoke($manager, $provider, $action);
