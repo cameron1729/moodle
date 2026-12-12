@@ -19,7 +19,6 @@ declare(strict_types=1);
 namespace core_reportbuilder\local\aggregation;
 
 use core\lang_string;
-use core_reportbuilder\local\helpers\format;
 
 /**
  * Column year aggregation type
@@ -62,6 +61,6 @@ class year extends datebase {
      * @return string
      */
     public function format_value($value, array $values, array $callbacks, int $columntype): string {
-        return format::userdate($value, (object) [], get_string('strftimeyear', 'core_langconfig'));
+        return $value === null ? '' : userdate($value, get_string('strftimeyear', 'core_langconfig'), 'UTC');
     }
 }

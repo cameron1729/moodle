@@ -34,7 +34,9 @@ use core_reportbuilder\local\models\column as column_model;
  */
 final class column {
 
-    use join_trait;
+    use join_trait {
+        get_joins as private get_base_joins;
+    }
 
     /** @var int Column type is integer */
     public const TYPE_INTEGER = 1;
@@ -413,8 +415,44 @@ final class column {
             throw new coding_exception('Column aggregation is undefined');
         }
 
-        $columnfieldsql = $this->aggregation::get_column_field_sql($sqlfields);
+        $alias = $this->get_aggregation_source_alias();
+        $columnfieldsql = $alias === null ? $this->aggregation::get_column_field_sql($sqlfields) : "{$alias}.fieldvalue";
         return $this->aggregation::get_field_sql($columnfieldsql, $this->get_type());
+    }
+
+    /**
+     * SQL Server repeats grouped expressions in SELECT and GROUP BY. Give parameterised aggregation
+     * inputs a shared alias in FROM so their parameters are bound only once.
+     *
+     * @return string|null
+     */
+    private function get_aggregation_source_alias(): ?string {
+        global $DB;
+
+        if (
+            $this->params &&
+            $this->aggregation !== null &&
+            $this->aggregation::column_groupby() &&
+            $DB->get_dbfamily() === 'mssql'
+        ) {
+            return "rbagg{$this->index}";
+        }
+        return null;
+    }
+
+    /**
+     * Return the column joins, including any parameterised aggregation input.
+     *
+     * @return array Each entry is a SQL join clause for this column.
+     */
+    public function get_joins(): array {
+        $joins = $this->get_base_joins();
+        if (($alias = $this->get_aggregation_source_alias()) !== null) {
+            $fields = array_column($this->get_fields_sql_alias(), 'sql');
+            $field = $this->aggregation::get_column_field_sql($fields);
+            $joins[] = "CROSS APPLY (VALUES ({$field})) AS {$alias}(fieldvalue)";
+        }
+        return $joins;
     }
 
     /**
