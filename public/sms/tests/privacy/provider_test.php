@@ -102,7 +102,7 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         );
         $manager->send(
             recipientnumber: '12345',
-            content: 'Hello, world!',
+            content: 'Message for the other user',
             component: 'core_course',
             messagetype: 'example',
             recipientuserid: $otheruser->id,
@@ -124,17 +124,12 @@ final class provider_test extends \core_privacy\tests\provider_testcase {
         $this->assertObjectHasProperty('messages', $data);
         $this->assertCount(2, $data->messages);
 
-        $message = reset($data->messages);
-        $this->assertArrayHasKey('content', $message);
-        $this->assertEquals('Hello world', $message['content']);
-
-        $this->assertArrayHasKey('messagetype', $message);
-        $this->assertEquals('example', $message['messagetype']);
-
-        $this->assertArrayHasKey('status', $message);
-
-        $this->assertArrayHasKey('timecreated', $message);
-        $this->assertEquals(99999, $message['timecreated']);
+        $this->assertEqualsCanonicalizing(['Hello world', 'Hello, world!'], array_column($data->messages, 'content'));
+        foreach ($data->messages as $message) {
+            $this->assertEquals('example', $message['messagetype']);
+            $this->assertArrayHasKey('status', $message);
+            $this->assertEquals(99999, $message['timecreated']);
+        }
     }
 
     public function test_export_course_data(): void {
