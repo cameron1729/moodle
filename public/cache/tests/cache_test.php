@@ -873,6 +873,27 @@ final class cache_test extends \advanced_testcase {
     }
 
     /**
+     * A file lock can be reused after a cache purge removes its directory.
+     */
+    public function test_file_lock_after_cache_purge(): void {
+        $this->resetAfterTest();
+        $lock = \core_cache\factory::instance()->create_lock_instance([
+            'name' => 'phpunit_file_lock',
+            'type' => 'cachelock_file',
+            'dir' => 'filelocks',
+        ]);
+        $this->assertTrue($lock->lock('testkey', 'owner'));
+        $this->assertTrue($lock->unlock('testkey', 'owner'));
+
+        purge_caches();
+
+        $otherlock = clone $lock;
+        $this->assertTrue($lock->lock('testkey', 'owner'));
+        $this->assertFalse($otherlock->lock('testkey', 'other'));
+        $this->assertTrue($lock->unlock('testkey', 'owner'));
+    }
+
+    /**
      * Tests manual locking operations on an application cache
      */
     public function test_application_manual_locking(): void {
