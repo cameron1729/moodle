@@ -3998,7 +3998,11 @@ final class courselib_test extends advanced_testcase {
 
     /**
      * Test that the course reset throws an exception if it takes too long.
+     *
+     * The timeout interrupts the reset before the course_reset_ended event, leaving Quiz's static reset flag set.
+     * A separate process prevents that flag from blocking quiz override cache invalidation when a later test deletes a group.
      */
+    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
     public function test_course_reset_timeout(): void {
         global $DB, $CFG;
         require_once($CFG->dirroot . '/notes/lib.php');
