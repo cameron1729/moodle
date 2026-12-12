@@ -153,16 +153,11 @@ trait subplugins_test_helper_trait {
         $fillclassmap->invoke(null);
 
         // Now uninstall the plugin and clean everything up for other tests.
-        $pluginman = core_plugin_manager::instance();
-        $plugininfo = $pluginman->get_plugins();
-        foreach ($plugininfo as $type => $plugins) {
-            foreach ($plugins as $name => $plugin) {
-                if ($name === $pluginname) {
-                    ob_start();
-                    uninstall_plugin($type, $name);
-                    ob_end_clean();
-                }
-            }
+        $type = extension::BBB_EXTENSION_PLUGIN_NAME;
+        if (isset(core_plugin_manager::instance()->get_plugins_of_type($type)[$pluginname])) {
+            ob_start();
+            uninstall_plugin($type, $pluginname);
+            ob_end_clean();
         }
     }
 }
