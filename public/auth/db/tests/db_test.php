@@ -457,7 +457,7 @@ final class db_test extends \advanced_testcase {
     public function test_clean_data(): void {
         global $DB;
 
-        $this->resetAfterTest(false);
+        $this->resetAfterTest();
         $this->preventResetByRollback();
         $this->init_auth_database();
         $auth = \core\di::get(\core\authentication::class)->get_plugin('db');
