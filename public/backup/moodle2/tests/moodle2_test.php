@@ -869,9 +869,7 @@ final class moodle2_test extends \advanced_testcase {
         // them from the backup before doing a restore.
         $before = time();
         $newcourseid = $this->backup_and_restore($course, 0, function($backupid) use($originalblockid) {
-            global $CFG;
-            $path = $CFG->dataroot . '/temp/backup/' . $backupid . '/course/blocks/html_' .
-                    $originalblockid . '/block.xml';
+            $path = get_backup_temp_directory($backupid) . '/course/blocks/html_' . $originalblockid . '/block.xml';
             $xml = file_get_contents($path);
             $xml = preg_replace('~<timecreated>.*?</timemodified>~s', '', $xml);
             file_put_contents($path, $xml);
