@@ -38,14 +38,25 @@ use \core\oauth2\user_field_mapping;
 final class oauth2_test extends \advanced_testcase {
 
     /**
+     * Create a standard issuer using a local OpenID Connect discovery document.
+     *
+     * @param string $type Standard issuer type.
+     * @return issuer The configured issuer.
+     */
+    private function create_oidc_issuer(string $type): issuer {
+        \curl::mock_response(file_get_contents(self::get_fixture_path('core', 'openid-configuration.json')));
+        return api::create_standard_issuer($type);
+    }
+
+    /**
      * Tests the crud operations on oauth2 issuers.
      */
     public function test_create_and_delete_standard_issuers(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
-        api::create_standard_issuer('google');
+        $this->create_oidc_issuer('google');
         api::create_standard_issuer('facebook');
-        api::create_standard_issuer('microsoft');
+        $this->create_oidc_issuer('microsoft');
         api::create_standard_issuer('nextcloud', 'https://dummy.local/nextcloud/');
 
         $issuers = api::get_all_issuers();
@@ -90,7 +101,7 @@ final class oauth2_test extends \advanced_testcase {
     public function test_getters(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
-        $issuer = api::create_standard_issuer('microsoft');
+        $issuer = $this->create_oidc_issuer('microsoft');
 
         $same = api::get_issuer($issuer->get('id'));
 
@@ -154,7 +165,7 @@ final class oauth2_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
 
-        $issuer = api::create_standard_issuer('microsoft');
+        $issuer = $this->create_oidc_issuer('microsoft');
 
         $requiredscopes = api::get_system_scopes_for_issuer($issuer);
         // Fake a system account.
@@ -193,7 +204,7 @@ final class oauth2_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
 
-        $issuer = api::create_standard_issuer('microsoft');
+        $issuer = $this->create_oidc_issuer('microsoft');
 
         $issuerid = $issuer->get('id');
 
@@ -221,7 +232,7 @@ final class oauth2_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
 
-        $issuer = api::create_standard_issuer('microsoft');
+        $issuer = $this->create_oidc_issuer('microsoft');
 
         $issuer->set('alloweddomains', '');
 
@@ -375,9 +386,9 @@ final class oauth2_test extends \advanced_testcase {
     public function test_get_all_issuers(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
-        $googleissuer = api::create_standard_issuer('google');
+        $googleissuer = $this->create_oidc_issuer('google');
         api::create_standard_issuer('facebook');
-        api::create_standard_issuer('microsoft');
+        $this->create_oidc_issuer('microsoft');
 
         // Set Google issuer to be shown only on login page.
         $record = $googleissuer->to_record();
@@ -402,7 +413,7 @@ final class oauth2_test extends \advanced_testcase {
     public function test_is_available_for_login(): void {
         $this->resetAfterTest();
         $this->setAdminUser();
-        $googleissuer = api::create_standard_issuer('google');
+        $googleissuer = $this->create_oidc_issuer('google');
 
         // Set Google issuer to be shown only on login page.
         $record = $googleissuer->to_record();

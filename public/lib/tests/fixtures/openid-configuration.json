@@ -1,0 +1,10 @@
+{
+    "authorization_endpoint": "https://example.com/authorize",
+    "token_endpoint": "https://example.com/token",
+    "userinfo_endpoint": "https://example.com/userinfo",
+    "scopes_supported": [
+        "openid",
+        "profile",
+        "email"
+    ]
+}

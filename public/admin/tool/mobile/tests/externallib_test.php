@@ -128,6 +128,7 @@ final class externallib_test extends \core_external\tests\externallib_testcase {
         set_config('supportavailability', CONTACT_SUPPORT_ANYONE);
 
         // Enable an issuer.
+        \curl::mock_response(file_get_contents(self::get_fixture_path('core', 'openid-configuration.json')));
         $issuer = \core\oauth2\api::create_standard_issuer('google');
         $irecord = $issuer->to_record();
         $irecord->clientid = 'mock';
