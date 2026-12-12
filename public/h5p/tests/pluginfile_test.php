@@ -34,8 +34,12 @@ require_once($CFG->dirroot . '/h5p/lib.php');
 
 /**
  * Tests covering core_h5p_pluginfile().
+ *
+ * Saving the fixture calls H5PCore::mayUpdateLibraries(), which caches the first file owner's permission
+ * to update libraries in a static variable. A fresh process lets each test check its own file owner's permission.
  */
 #[\PHPUnit\Framework\Attributes\CoversFunction('core_h5p_pluginfile')]
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
 final class pluginfile_test extends \advanced_testcase {
 
     protected function setUp(): void {
