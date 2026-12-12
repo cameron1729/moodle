@@ -1124,8 +1124,9 @@ final class scheduled_task_test extends \advanced_testcase {
     public function test_is_component_enabled(string $component, bool $expected): void {
         $this->resetAfterTest();
 
-        // Set cas as the only enabled auth component.
+        // Enable email authentication and refresh the plugin manager's list of enabled plugins.
         set_config('auth', 'email');
+        \core_plugin_manager::reset_caches();
 
         $task = new scheduled_test_task();
         $task->set_component($component);
