@@ -97,6 +97,7 @@ abstract class advanced_testcase extends base_testcase {
             if ($this->testdbtransaction) {
                 $DB->force_transaction_rollback();
                 phpunit_util::reset_all_database_sequences();
+                phpunit_util::reset_updated_table_list();
                 phpunit_util::$lastdbwrites = $DB->perf_get_writes(); // No db reset necessary.
             }
             self::resetAllData(null);
