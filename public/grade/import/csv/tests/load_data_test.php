@@ -182,7 +182,7 @@ Bobby,Bunce,,"Moodle HQ","Rock on!",student5@example.com,75.00,,75.00,{exportdat
         $this->setAdminUser();
 
         $record = new \stdClass();
-        $record->itemid = 4;
+        $record->itemid = $this->grade_items[0]->id;
         $record->newgradeitem = 25;
         $record->finalgrade = 62.00;
         $record->feedback = 'Some test feedback';
@@ -365,10 +365,11 @@ Bobby,Bunce,,"Moodle HQ","Rock on!",student5@example.com,75.00,,75.00,{exportdat
         $testobject = new \phpunit_gradeimport_csv_load_data();
 
         // Try to insert some feedback for an assessment.
-        $feedback = $testobject->test_create_feedback($this->courseid, 1, $testarray[0][7]);
+        $itemid = $this->grade_items[0]->id;
+        $feedback = $testobject->test_create_feedback($this->courseid, $itemid, $testarray[0][7]);
 
         // Expected result.
-        $expectedfeedback = array('itemid' => 1, 'feedback' => $testarray[0][7]);
+        $expectedfeedback = array('itemid' => $itemid, 'feedback' => $testarray[0][7]);
         $this->assertEquals((array)$feedback, $expectedfeedback);
     }
 
@@ -384,7 +385,7 @@ Bobby,Bunce,,"Moodle HQ","Rock on!",student5@example.com,75.00,,75.00,{exportdat
         $verbosescales = 0;
         $linenumber = 2;
         // Map and key are to retrieve the grade_item that we are updating.
-        $map = array(1);
+        $map = [$this->grade_items[0]->id];
         $key = 0;
         // We return the new grade array for saving.
         $grade = $testarray[0][6];
@@ -392,7 +393,7 @@ Bobby,Bunce,,"Moodle HQ","Rock on!",student5@example.com,75.00,,75.00,{exportdat
 
         $expectedresult = array();
         $expectedresult[0] = new \stdClass();
-        $expectedresult[0]->itemid = 1;
+        $expectedresult[0]->itemid = $this->grade_items[0]->id;
         $expectedresult[0]->finalgrade = $testarray[0][6];
 
         $this->assertEquals($newgrades, $expectedresult);
@@ -425,7 +426,7 @@ Bobby,Bunce,,"Moodle HQ","Rock on!",student5@example.com,75.00,,75.00,{exportdat
         $verbosescales = 0;
         $linenumber = 2;
         // Map and key are to retrieve the grade_item that we are updating.
-        $map = array(1);
+        $map = [$this->grade_items[0]->id];
         $key = 0;
 
         // Test new user mapping. This should return the user id if there were no problems.
@@ -487,7 +488,7 @@ Bobby,Bunce,,"Moodle HQ","Rock on!",student5@example.com,75.00,,75.00,{exportdat
         // Expected result.
         $resultarray = array();
         $resultarray[0] = new \stdClass();
-        $resultarray[0]->itemid = 1;
+        $resultarray[0]->itemid = $this->grade_items[0]->id;
         $resultarray[0]->feedback = $testarray[0][7];
         $this->assertEquals($feedback, $resultarray);
 
@@ -542,11 +543,11 @@ Bobby,Bunce,,"Moodle HQ","Rock on!",student5@example.com,75.00,,75.00,{exportdat
         $formdata->mapping_4 = 0;
         $formdata->mapping_5 = 0;
         $formdata->mapping_6 = 'new';
-        $formdata->mapping_7 = 'feedback_2';
+        $formdata->mapping_7 = 'feedback_' . $this->grade_items[0]->id;
         $formdata->mapping_8 = 0;
         $formdata->mapping_9 = 0;
         $formdata->map = 1;
-        $formdata->id = 2;
+        $formdata->id = $this->courseid;
         $formdata->iid = $this->iid;
         $formdata->importcode = $importcode;
         $formdata->forceimport = false;
@@ -602,11 +603,11 @@ Bobby,Bunce,,"Moodle HQ","Rock on!",student5@example.com,75.00,,75.00,{exportdat
         $formdata->mapping_4 = 0;
         $formdata->mapping_5 = 0;
         $formdata->mapping_6 = $gradeitemid;
-        $formdata->mapping_7 = 'feedback_2';
+        $formdata->mapping_7 = 'feedback_' . $this->grade_items[0]->id;
         $formdata->mapping_8 = 0;
         $formdata->mapping_9 = 0;
         $formdata->map = 1;
-        $formdata->id = 2;
+        $formdata->id = $this->courseid;
         $formdata->iid = $this->iid;
         $formdata->importcode = $importcode;
         $formdata->forceimport = false;
