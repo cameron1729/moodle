@@ -298,6 +298,7 @@ final class cron_test extends \advanced_testcase {
     public function test_run_failed_adhoc_tasks(): void {
         global $DB;
         $this->resetAfterTest();
+        $this->preventResetByRollback();
 
         require_once(__DIR__ . '/fixtures/task_fixtures.php');
 
@@ -314,9 +315,10 @@ final class cron_test extends \advanced_testcase {
         // Silence the output of the CLI runner.
         ob_start();
         cron::run_failed_adhoc_tasks();
-        ob_end_clean();
+        $output = ob_get_clean();
 
         // The task should have run and been deleted.
+        $this->assertStringContainsString('Adhoc task complete:', $output);
         $this->assertEquals(0, $DB->count_records('task_adhoc'));
     }
 }
