@@ -224,8 +224,8 @@ final class async_restore_test extends \advanced_testcase {
         $asynctask = new \core\task\asynchronous_restore_task();
         $asynctask->set_custom_data(['backupid' => $restoreid]);
 
-        // We are expecting a specific message output during this test.
-        $this->expectOutputRegex('/invalid controller/');
+        // Check the trace from both attempts in order.
+        $this->expectOutputRegex('/invalid controller.*Unable to find restore controller/s');
 
         // Execute adhoc task.
         $asynctask->execute();
@@ -236,9 +236,6 @@ final class async_restore_test extends \advanced_testcase {
         // Create the adhoc task.
         $asynctask = new \core\task\asynchronous_restore_task();
         $asynctask->set_custom_data(['backupid' => $restoreid]);
-
-        // We are expecting a specific message output during this test.
-        $this->expectOutputRegex('/Unable to find restore controller/');
 
         // Execute adhoc task.
         $asynctask->execute();
