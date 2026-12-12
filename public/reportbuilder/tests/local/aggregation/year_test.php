@@ -42,15 +42,25 @@ final class year_test extends core_reportbuilder_testcase {
     }
 
     /**
-     * Test aggregation when applied to column
+     * Test aggregation at the start of a year in the user's timezone.
+     *
+     * @param string $timezone
      */
-    public function test_column_aggregation(): void {
-        $this->resetAfterTest();
+    #[\PHPUnit\Framework\Attributes\TestWith(['Europe/London'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['Australia/Perth'])]
+    #[\PHPUnit\Framework\Attributes\TestWith(['America/New_York'])]
+    public function test_column_aggregation(string $timezone): void {
+        global $USER;
 
-        // Test subjects, spanning two years.
-        $this->getDataGenerator()->create_user(['firstname' => 'Andy', 'lastaccess' => 1608026400]);
-        $this->getDataGenerator()->create_user(['firstname' => 'Bob', 'lastaccess' => 1622523600]);
-        $this->getDataGenerator()->create_user(['firstname' => 'Charlie', 'lastaccess' => 1622624400]);
+        $this->resetAfterTest();
+        $USER->timezone = $timezone;
+
+        // Include both sides of local midnight, and distinguish 1970 from an unset last access.
+        $newyear = make_timestamp(2021, 1, 1);
+        $this->getDataGenerator()->create_user(['firstname' => 'Andy', 'lastaccess' => $newyear - 1]);
+        $this->getDataGenerator()->create_user(['firstname' => 'Bob', 'lastaccess' => $newyear]);
+        $this->getDataGenerator()->create_user(['firstname' => 'Charlie', 'lastaccess' => make_timestamp(2021, 6, 2)]);
+        $this->getDataGenerator()->create_user(['firstname' => 'Deb', 'lastaccess' => make_timestamp(1970, 1, 2)]);
 
         /** @var core_reportbuilder_generator $generator */
         $generator = $this->getDataGenerator()->get_plugin_generator('core_reportbuilder');
@@ -75,6 +85,7 @@ final class year_test extends core_reportbuilder_testcase {
         $content = $this->get_custom_report_content($report->get('id'));
         $this->assertEquals([
             ['', 'Admin'],
+            ['1970', 'Deb'],
             ['2020', 'Andy'],
             ['2021', 'Bob, Charlie'],
         ], array_map('array_values', $content));

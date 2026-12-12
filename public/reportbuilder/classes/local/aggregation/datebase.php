@@ -18,7 +18,11 @@ declare(strict_types=1);
 
 namespace core_reportbuilder\local\aggregation;
 
+use core_date;
 use core_reportbuilder\local\report\column;
+use DateTimeImmutable;
+use DateTimeZone;
+use IntlTimeZone;
 
 /**
  * Abstract base class for date-related column aggregation types
@@ -60,10 +64,8 @@ abstract class datebase extends base {
     /**
      * Return SQL to truncate a timestamp field to a given date boundary using DB-specific date functions
      *
-     * The database session timezone matches the server timezone, so epoch to datetime conversion already
-     * produces the correct local time. No additional offset is needed. The returned epoch represents the
-     * start of the local period, and should be formatted with {@see userdate} which will apply the same
-     * timezone for display
+     * Convert to the user's local time before truncating. The result is the local calendar date
+     * expressed as midnight UTC, so it must also be formatted in UTC.
      *
      * @param string $field
      * @param string $unit The truncation unit: 'month' or 'year'
@@ -72,27 +74,86 @@ abstract class datebase extends base {
     protected static function get_date_field_sql(string $field, string $unit): string {
         global $DB;
 
+        // Zero represents an unset date and must be excluded before timezone conversion.
+        $field = "NULLIF({$field}, 0)";
+        $timezone = core_date::get_user_timezone_object();
+
         $dbfamily = $DB->get_dbfamily();
         if ($dbfamily === 'postgres') {
-            return "EXTRACT(EPOCH FROM DATE_TRUNC('{$unit}', TO_TIMESTAMP({$field})))";
+            $datetime = "TO_TIMESTAMP({$field}) AT TIME ZONE '{$timezone->getName()}'";
+            return "EXTRACT(EPOCH FROM DATE_TRUNC('{$unit}', {$datetime}))";
+        }
+
+        // SQL Server uses Windows timezone identifiers. Some IANA zones have no Windows equivalent.
+        $windowstimezone = $dbfamily === 'mssql' ? IntlTimeZone::getWindowsID($timezone->getName()) : false;
+
+        // The offset lookup reuses the timestamp. Give parameterised expressions an alias so each parameter occurs once.
+        if (!$windowstimezone && preg_match('/[:?$]/', $field)) {
+            $source = $dbfamily === 'mssql'
+                ? "(VALUES ({$field})) AS times(ts)"
+                : "JSON_TABLE(JSON_ARRAY({$field}), '$[*]' COLUMNS (ts BIGINT PATH '$')) times";
+            $field = 'times.ts';
         }
 
         if ($dbfamily === 'mssql') {
-            // Convert epoch to datetime, truncate to the start of the unit, then convert back to epoch. We use
-            // FORMAT to truncate via string formatting, ensuring {$field} is evaluated only once.
-            $datetime = "DATEADD(SECOND, {$field}, '1970-01-01')";
-            $formats = [
-                'month' => 'yyyy-MM-01',
-                'year' => 'yyyy-01-01',
+            $datetime = "DATEADD(SECOND, {$field}, '19700101')";
+            if ($windowstimezone) {
+                $datetime = "CONVERT(DATETIME2, {$datetime} AT TIME ZONE 'UTC' AT TIME ZONE '{$windowstimezone}')";
+            } else {
+                $offset = self::get_timezone_offset_sql($field, $timezone);
+                $datetime = "DATEADD(SECOND, {$offset}, {$datetime})";
+            }
+
+            $start = "DATEADD({$unit}, DATEDIFF({$unit}, '19700101', {$datetime}), '19700101')";
+            $timestamp = "DATEDIFF_BIG(SECOND, '19700101', {$start})";
+        } else {
+            // MySQL and MariaDB use the session timezone for FROM_UNIXTIME and UNIX_TIMESTAMP.
+            $offset = self::get_timezone_offset_sql($field, $timezone);
+            $datetime = "TIMESTAMPADD(SECOND, {$field} + {$offset}, '1970-01-01')";
+            $dateformats = [
+                'month' => '%Y-%m-01',
+                'year' => '%Y-01-01',
             ];
-            return "DATEDIFF(SECOND, '1970-01-01', CONVERT(DATETIME, FORMAT({$datetime}, '{$formats[$unit]}')))";
+            $start = "DATE_FORMAT({$datetime}, '{$dateformats[$unit]}')";
+            $timestamp = "TIMESTAMPDIFF(SECOND, '1970-01-01', {$start})";
         }
 
-        // MySQL/MariaDB.
-        $dateformats = [
-            'month' => '%Y-%m-01',
-            'year' => '%Y-01-01',
-        ];
-        return "UNIX_TIMESTAMP(DATE_FORMAT(FROM_UNIXTIME({$field}), '{$dateformats[$unit]}'))";
+        return isset($source) ? "(SELECT {$timestamp} FROM {$source})" : $timestamp;
+    }
+
+    /**
+     * Look up the UTC offset at the time of the event when the database cannot resolve named timezones.
+     * In particular, the MySQL and MariaDB timezone tables are optional.
+     *
+     * @param string $field
+     * @param DateTimeZone $timezone
+     * @return string
+     */
+    private static function get_timezone_offset_sql(string $field, DateTimeZone $timezone): string {
+        global $DB;
+
+        // Include dates beyond the last explicit transition in the timezone database (typically 2037).
+        $transitions = $timezone->getTransitions(PHP_INT_MIN, (new DateTimeImmutable('2100-01-01 UTC'))->getTimestamp());
+        if (!$transitions) {
+            return (string) $timezone->getOffset(new DateTimeImmutable('@0'));
+        }
+
+        $initial = array_shift($transitions)['offset'];
+        if (!$transitions) {
+            return (string) $initial;
+        }
+
+        if ($DB->get_dbfamily() === 'mssql') {
+            $sql = 'CASE';
+            foreach (array_reverse($transitions) as $transition) {
+                $sql .= " WHEN {$field} >= {$transition['ts']} THEN {$transition['offset']}";
+            }
+            return "{$sql} ELSE {$initial} END";
+        }
+
+        // INTERVAL uses a binary search to find which offset applies at the time of the event.
+        $offsets = implode(',', array_column($transitions, 'offset'));
+        $times = implode(',', array_column($transitions, 'ts'));
+        return "ELT(1 + INTERVAL({$field}, {$times}), {$initial}, {$offsets})";
     }
 }
