@@ -186,9 +186,13 @@ final class dml_pgsql_read_replica_test extends \advanced_testcase {
         $table->add_key('primary', XMLDB_KEY_PRIMARY, array('id'));
         $dbman = $db2->get_manager();
         $dbman->create_table($table);
-        $db2->get_columns($tablename);
-        $this->assertGreaterThan($reads, $reads = $db2->perf_get_reads());
-        $this->assertGreaterThan($readsprimary, $reads - $db2->perf_get_reads_replica());
+        try {
+            $db2->get_columns($tablename);
+            $this->assertGreaterThan($reads, $reads = $db2->perf_get_reads());
+            $this->assertGreaterThan($readsprimary, $reads - $db2->perf_get_reads_replica());
+        } finally {
+            $dbman->drop_table($table);
+        }
     }
 
     /**
