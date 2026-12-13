@@ -25,15 +25,19 @@ use Behat\Gherkin\Node\StepNode;
 /**
  * Tests for steprunner class.
  *
+ * The scenario runner defines BEHAT_TEST, which disables backup logging for later tests in the same process.
+ *
  * @package tool_generator
  * @copyright 2023 Ferran Recio <ferran@moodel.com>
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\tool_generator\local\testscenario\steprunner::class)]
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
+#[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
 final class steprunner_test extends \advanced_testcase {
-    public static function setUpBeforeClass(): void {
-        parent::setUpBeforeClass();
-        // Call the init method to include all behat libraries and attributes.
+    protected function setUp(): void {
+        parent::setUp();
+        // Initialise Behat in the isolated process so BEHAT_TEST stays out of the parent.
         $runner = new runner();
         $runner->init();
     }

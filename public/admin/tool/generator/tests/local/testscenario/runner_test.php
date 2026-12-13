@@ -19,11 +19,15 @@ namespace tool_generator\local\testscenario;
 /**
  * Tests for runner class.
  *
+ * The scenario runner defines BEHAT_TEST, which disables backup logging for later tests in the same process.
+ *
  * @package tool_generator
  * @copyright 2023 Ferran Recio <ferran@moodel.com>
  * @license http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[\PHPUnit\Framework\Attributes\CoversClass(\tool_generator\local\testscenario\runner::class)]
+#[\PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses]
+#[\PHPUnit\Framework\Attributes\PreserveGlobalState(false)]
 final class runner_test extends \advanced_testcase {
 
     /**
