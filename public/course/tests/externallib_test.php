@@ -1299,7 +1299,6 @@ final class externallib_test extends \core_external\tests\externallib_testcase {
         }
 
         $CFG->forum_allowforcedreadtracking = 0;    // Recover original value.
-        forum_tp_count_forum_unread_posts($forumcm, $course, true);    // Reset static cache for further tests.
 
         $this->assertEquals(7, $testexecuted);
         $this->assertEquals(0, $sections[0]['section']);

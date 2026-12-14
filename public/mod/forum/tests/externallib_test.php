@@ -178,13 +178,10 @@ final class externallib_test extends \core_external\tests\externallib_testcase {
         }
         $enrol->enrol_user($instance2, $user->id);
 
-        // Reset static cache.
         $forum1cm = get_coursemodule_from_id('forum', $forum1->cmid, 0, false, MUST_EXIST);
         $forum1section = $DB->get_record('course_sections', ['id' => $forum1cm->section], 'section', MUST_EXIST);
-        forum_tp_count_forum_unread_posts($forum1cm, $course1, true);
         $forum2cm = get_coursemodule_from_id('forum', $forum2->cmid, 0, false, MUST_EXIST);
         $forum2section = $DB->get_record('course_sections', ['id' => $forum2cm->section], 'section', MUST_EXIST);
-        forum_tp_count_forum_unread_posts($forum2cm, $course2, true);
 
         // Assign capabilities to view forums for forum 2.
         $context2 = \context_module::instance($forum2cm->id);
@@ -655,7 +652,6 @@ final class externallib_test extends \core_external\tests\externallib_testcase {
         $this->assertEquals($expectedposts, $posts);
 
         // Check we receive the unread count correctly on tracked forum.
-        forum_tp_count_forum_unread_posts($forum2cm, $course1, true);    // Reset static cache.
         $result = mod_forum_external::get_forums_by_courses(array($course1->id));
         $result = external_api::clean_returnvalue(mod_forum_external::get_forums_by_courses_returns(), $result);
         foreach ($result as $f) {
@@ -695,8 +691,8 @@ final class externallib_test extends \core_external\tests\externallib_testcase {
             $this->assertFalse($post['unread']);
         }
 
-        // Check we receive 0 unread posts.
-        forum_tp_count_forum_unread_posts($forum2cm, $course1, true);    // Reset static cache.
+        // Refresh the counts after marking the posts as read.
+        forum_tp_count_forum_unread_posts($forum2cm, $course1, true);
         $result = mod_forum_external::get_forums_by_courses(array($course1->id));
         $result = external_api::clean_returnvalue(mod_forum_external::get_forums_by_courses_returns(), $result);
         foreach ($result as $f) {

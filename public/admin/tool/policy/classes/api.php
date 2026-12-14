@@ -185,11 +185,13 @@ class api {
      */
     public static function count_total_users() {
         global $DB, $CFG;
-        static $cached = null;
-        if ($cached === null) {
-            $cached = $DB->count_records_select('user', 'deleted = 0 AND id <> ?', [$CFG->siteguest]);
+        $cache = \cache::make_from_params(\cache_store::MODE_REQUEST, 'tool_policy', 'usercount');
+        $total = $cache->get($CFG->siteguest);
+        if ($total === false) {
+            $total = $DB->count_records_select('user', 'deleted = 0 AND id <> ?', [$CFG->siteguest]);
+            $cache->set($CFG->siteguest, $total);
         }
-        return $cached;
+        return $total;
     }
 
     /**

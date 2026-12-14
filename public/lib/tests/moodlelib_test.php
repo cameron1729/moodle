@@ -1421,6 +1421,11 @@ final class moodlelib_test extends \advanced_testcase {
         check_user_preferences_loaded($user);
         $this->assertCount(1, $user->preference);
 
+        // A cache purge must force a fresh read even within the cache lifetime.
+        \core_cache\helper::purge_all();
+        check_user_preferences_loaded($user);
+        $this->assertArrayHasKey('xxx', $user->preference);
+
         // Forced reloading of cache.
         unset($user->preference);
         check_user_preferences_loaded($user);

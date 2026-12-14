@@ -743,9 +743,7 @@ final class external_test extends \core_external\tests\externallib_testcase {
 
     /**
      * Test get_user_quiz_attempts respects review options
-     * @todo MDL-88101: RunInSeparateProcess is needed because quiz_has_feedback has a static cache that isn't cleared.
      */
-    #[\PHPUnit\Framework\Attributes\RunInSeparateProcess]
     public function test_get_user_quiz_attempts_respects_review_options(): void {
         global $DB;
 

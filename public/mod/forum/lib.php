@@ -4352,30 +4352,31 @@ function forum_tp_get_course_unread_posts($userid, $courseid) {
  * @global object
  * @param object $cm
  * @param object $course
- * @param bool   $resetreadcache optional, true to reset the function static $readcache var
+ * @param bool   $resetreadcache True to clear the cached unread counts for all users and courses.
  * @return int
  */
 function forum_tp_count_forum_unread_posts($cm, $course, $resetreadcache = false) {
     global $CFG, $USER, $DB;
 
-    static $readcache = array();
-
+    $cache = cache::make_from_params(
+        cache_store::MODE_REQUEST,
+        'mod_forum',
+        'unreadcounts',
+        options: ['simplekeys' => true, 'simpledata' => true],
+    );
     if ($resetreadcache) {
-        $readcache = array();
+        $cache->purge();
+    }
+
+    $key = "{$USER->id}_{$course->id}";
+    $counts = $cache->get($key);
+    if ($counts === false) {
+        $counts = array_column(forum_tp_get_course_unread_posts($USER->id, $course->id), 'unread', 'id');
+        $cache->set($key, $counts);
     }
 
     $forumid = $cm->instance;
-
-    if (!isset($readcache[$course->id])) {
-        $readcache[$course->id] = array();
-        if ($counts = forum_tp_get_course_unread_posts($USER->id, $course->id)) {
-            foreach ($counts as $count) {
-                $readcache[$course->id][$count->id] = $count->unread;
-            }
-        }
-    }
-
-    if (empty($readcache[$course->id][$forumid])) {
+    if (empty($counts[$forumid])) {
         // no need to check group mode ;-)
         return 0;
     }
@@ -4383,12 +4384,12 @@ function forum_tp_count_forum_unread_posts($cm, $course, $resetreadcache = false
     $groupmode = groups_get_activity_groupmode($cm, $course);
 
     if ($groupmode != SEPARATEGROUPS) {
-        return $readcache[$course->id][$forumid];
+        return $counts[$forumid];
     }
 
     $forumcontext = context_module::instance($cm->id);
     if (has_any_capability(['moodle/site:accessallgroups', 'mod/forum:readprivatereplies'], $forumcontext)) {
-        return $readcache[$course->id][$forumid];
+        return $counts[$forumid];
     }
 
     require_once($CFG->dirroot.'/course/lib.php');

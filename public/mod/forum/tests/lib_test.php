@@ -752,32 +752,37 @@ final class lib_test extends \advanced_testcase {
         // S1 should see 8 unread posts 3 discussions posts + 2 private replies + 3 normal replies.
         $this->setUser($s1);
         $forum1cm = get_coursemodule_from_instance('forum', $forum1->id);
-        $result = forum_tp_count_forum_unread_posts($forum1cm, $course, true);
+        $result = forum_tp_count_forum_unread_posts($forum1cm, $course);
         $this->assertEquals(8, $result);
 
         // S2 should see 7 unread posts 3 discussions posts + 1 private reply + 3 normal replies.
         $this->setUser($s2);
-        $result = forum_tp_count_forum_unread_posts($forum1cm, $course, true);
+        $result = forum_tp_count_forum_unread_posts($forum1cm, $course);
         $this->assertEquals(7, $result);
 
         // S3 should see 6 unread posts 3 discussions posts + 3 normal replies. No private replies.
         $this->setUser($s3);
-        $result = forum_tp_count_forum_unread_posts($forum1cm, $course, true);
+        $result = forum_tp_count_forum_unread_posts($forum1cm, $course);
         $this->assertEquals(6, $result);
 
         // The editing teacher should see 9 unread posts in forum 1: 3 discussions posts + 3 normal replies + 3 private replies.
         $this->setUser($t1);
-        $result = forum_tp_count_forum_unread_posts($forum1cm, $course, true);
+        $result = forum_tp_count_forum_unread_posts($forum1cm, $course);
         $this->assertEquals(9, $result);
 
         // Same with the non-editing teacher, since they can read private replies by default.
         $this->setUser($t2);
-        $result = forum_tp_count_forum_unread_posts($forum1cm, $course, true);
+        $result = forum_tp_count_forum_unread_posts($forum1cm, $course);
         $this->assertEquals(9, $result);
 
         // But for forum 2, the non-editing teacher should only see 1 unread which is s1's discussion post.
         $result = forum_tp_count_forum_unread_posts($forum2cm, $course);
         $this->assertEquals(1, $result);
+
+        // A cache purge must discard the previous unread count.
+        forum_tp_mark_forum_read($t2, $forum2->id);
+        \core_cache\helper::purge_all();
+        $this->assertEquals(0, forum_tp_count_forum_unread_posts($forum2cm, $course));
     }
 
     /**
@@ -868,23 +873,23 @@ final class lib_test extends \advanced_testcase {
         // S1 should see 4 unread posts in forum 1 (1 discussions post + 2 private replies + 1 normal reply).
         $this->setUser($s1);
         $forum1cm = get_coursemodule_from_instance('forum', $forum1->id);
-        $result = forum_tp_count_forum_unread_posts($forum1cm, $course, true);
+        $result = forum_tp_count_forum_unread_posts($forum1cm, $course);
         $this->assertEquals(4, $result);
 
         // S2 should see 3 unread posts in forum 1 (1 discussions post + 1 private reply + 1 normal reply).
         $this->setUser($s2);
-        $result = forum_tp_count_forum_unread_posts($forum1cm, $course, true);
+        $result = forum_tp_count_forum_unread_posts($forum1cm, $course);
         $this->assertEquals(3, $result);
 
         // S2 should see 1 unread posts in forum 2 (visible groups, 1 discussion post from s1).
         $forum2cm = get_coursemodule_from_instance('forum', $forum2->id);
-        $result = forum_tp_count_forum_unread_posts($forum2cm, $course, true);
+        $result = forum_tp_count_forum_unread_posts($forum2cm, $course);
         $this->assertEquals(1, $result);
 
         // The editing teacher should still see 7 unread posts (2 discussions posts + 2 normal replies + 3 private replies)
         // in forum 1 since they have the capability to view all groups by default.
         $this->setUser($t1);
-        $result = forum_tp_count_forum_unread_posts($forum1cm, $course, true);
+        $result = forum_tp_count_forum_unread_posts($forum1cm, $course);
         $this->assertEquals(7, $result);
     }
 

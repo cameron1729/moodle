@@ -82,9 +82,8 @@ final class overview_test extends \advanced_testcase {
         $post2 = $forumgenerator->create_content($activity);
         $post3 = $forumgenerator->create_content($activity);
 
-        // Check for teacher.
+        // Refresh the teacher's cached count after adding the posts.
         $this->setUser($teacher);
-        // Reset static cache for further tests.
         forum_tp_count_forum_unread_posts($cm, $course, true);
         $item = overviewfactory::create($cm)->get_actions_overview();
         $this->assertEquals(get_string('posts'), $item->get_name());
@@ -94,8 +93,6 @@ final class overview_test extends \advanced_testcase {
 
         // Check for student.
         $this->setUser($student);
-        // Reset static cache for further tests.
-        forum_tp_count_forum_unread_posts($cm, $course, true);
         $item = overviewfactory::create($cm)->get_actions_overview();
         $this->assertEquals(get_string('posts'), $item->get_name());
         $this->assertEquals(3, $item->get_value());
@@ -675,8 +672,6 @@ final class overview_test extends \advanced_testcase {
 
         // Check for teacher.
         $this->setUser($teacher);
-        // Reset static cache for further tests.
-        forum_tp_count_forum_unread_posts($cm, $course, true);
         $overview = overviewfactory::create($cm);
         $reflection = new \ReflectionClass($overview);
         $method = $reflection->getMethod('get_extra_discussions_overview');
@@ -686,8 +681,6 @@ final class overview_test extends \advanced_testcase {
 
         // Check for student.
         $this->setUser($student);
-        // Reset static cache for further tests.
-        forum_tp_count_forum_unread_posts($cm, $course, true);
         $overview = overviewfactory::create($cm);
         $reflection = new \ReflectionClass($overview);
         $method = $reflection->getMethod('get_extra_discussions_overview');

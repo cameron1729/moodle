@@ -682,14 +682,17 @@ function quiz_feedback_for_grade($grade, $quiz, $context) {
  */
 function quiz_has_feedback($quiz) {
     global $DB;
-    static $cache = [];
-    if (!array_key_exists($quiz->id, $cache)) {
-        $cache[$quiz->id] = quiz_has_grades($quiz) &&
+    $cache = cache::make_from_params(cache_store::MODE_REQUEST, 'mod_quiz', 'hasfeedback');
+    $hasfeedback = $cache->get($quiz->id);
+    if ($hasfeedback === false) {
+        $hasfeedback = quiz_has_grades($quiz) &&
                 $DB->record_exists_select('quiz_feedback', "quizid = ? AND " .
                     $DB->sql_isnotempty('quiz_feedback', 'feedbacktext', false, true),
                 [$quiz->id]);
+        // Store zero for a negative result because false indicates a cache miss.
+        $cache->set($quiz->id, (int) $hasfeedback);
     }
-    return $cache[$quiz->id];
+    return (bool) $hasfeedback;
 }
 
 /**

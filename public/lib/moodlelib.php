@@ -1429,8 +1429,6 @@ function gc_cache_flags() {
  */
 function check_user_preferences_loaded(stdClass $user, $cachelifetime = 120) {
     global $DB;
-    // Static cache, we need to check on each page load, not only every 2 minutes.
-    static $loadedusers = array();
 
     if (!isset($user->id)) {
         throw new coding_exception('Invalid $user parameter in check_user_preferences_loaded() call, missing id field');
@@ -1446,7 +1444,9 @@ function check_user_preferences_loaded(stdClass $user, $cachelifetime = 120) {
 
     $timenow = time();
 
-    if (isset($loadedusers[$user->id]) and isset($user->preference) and isset($user->preference['_lastloaded'])) {
+    // The preferences can survive in the session, but must be checked once each request.
+    $loadedusers = cache::make_from_params(cache_store::MODE_REQUEST, 'core', 'preferencesloaded');
+    if ($loadedusers->get($user->id) && isset($user->preference['_lastloaded'])) {
         // Already loaded at least once on this page. Are we up to date?
         if ($user->preference['_lastloaded'] + $cachelifetime > $timenow) {
             // No need to reload - we are on the same page and we loaded prefs just a moment ago.
@@ -1460,9 +1460,9 @@ function check_user_preferences_loaded(stdClass $user, $cachelifetime = 120) {
     }
 
     // OK, so we have to reload all preferences.
-    $loadedusers[$user->id] = true;
     $user->preference = $DB->get_records_menu('user_preferences', array('userid' => $user->id), '', 'name,value'); // All values.
     $user->preference['_lastloaded'] = $timenow;
+    $loadedusers->set($user->id, true);
 }
 
 /**
