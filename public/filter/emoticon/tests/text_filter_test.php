@@ -173,10 +173,9 @@ final class text_filter_test extends \advanced_testcase {
     public function test_filter_emptyemoticons(): void {
         global $CFG;
         $this->resetAfterTest();
-        // Empty the emoticons array.
+        $filter = $this->get_testable_filter_emoticon();
+        $this->assertNotSame('(grr)', $filter->filter('(grr)', ['originalformat' => FORMAT_HTML]));
         $CFG->emoticons = null;
-
-        $filter = new text_filter(context_system::instance(), ['originalformat' => FORMAT_HTML]);
 
         $input = '(grr)';
         $expected = '(grr)';
@@ -189,21 +188,10 @@ final class text_filter_test extends \advanced_testcase {
     /**
      * Get a copy of the filter configured for testing.
      *
-     * @param array ...$args
      * @return \filter_emoticon\text_filter
      */
-    protected function get_testable_filter_emoticon(...$args): text_filter {
-        return new class extends text_filter {
-            // phpcs:ignore moodle.Commenting.MissingDocblock.MissingTestcaseMethodDescription
-            public function __construct(...$args) {
-                // Reset static emoticon caches.
-                parent::$emoticontexts = [];
-                parent::$emoticonimgs = [];
-                // Use this context for filtering.
-                $this->context = context_system::instance();
-                // Define FORMAT_HTML as only one filtering in DB.
-                set_config('formats', implode(',', [FORMAT_HTML]), 'filter_emoticon');
-            }
-        };
+    protected function get_testable_filter_emoticon(): text_filter {
+        set_config('formats', FORMAT_HTML, 'filter_emoticon');
+        return new text_filter(context_system::instance(), []);
     }
 }

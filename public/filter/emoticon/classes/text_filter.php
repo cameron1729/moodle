@@ -27,22 +27,6 @@ namespace filter_emoticon;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class text_filter extends \core_filters\text_filter {
-    /**
-     * Internal cache used for replacing. Multidimensional array;
-     * - dimension 1: language,
-     * - dimension 2: theme.
-     * @var array
-     */
-    protected static $emoticontexts = [];
-
-    /**
-     * Internal cache used for replacing. Multidimensional array;
-     * - dimension 1: language,
-     * - dimension 2: theme.
-     * @var array
-     */
-    protected static $emoticonimgs = [];
-
     #[\Override]
     public function filter($text, array $options = []) {
         if (!isset($options['originalformat'])) {
@@ -66,23 +50,28 @@ class text_filter extends \core_filters\text_filter {
     protected function replace_emoticons($text) {
         global $CFG, $OUTPUT, $PAGE;
 
-        $lang = current_language();
-        $theme = $PAGE->theme->name;
-
-        if (!isset(self::$emoticontexts[$lang][$theme]) || !isset(self::$emoticonimgs[$lang][$theme])) {
-            // Prepare internal caches.
+        $cache = \cache::make_from_params(
+            \cache_store::MODE_REQUEST,
+            'filter_emoticon',
+            'replacements',
+            options: ['simpledata' => true],
+        );
+        $key = current_language() . ':' . $PAGE->theme->name . ':' . sha1($CFG->emoticons ?? '');
+        $replacements = $cache->get($key);
+        if ($replacements === false) {
             $manager = get_emoticon_manager();
-            $emoticons = $manager->get_emoticons();
-            self::$emoticontexts[$lang][$theme] = [];
-            self::$emoticonimgs[$lang][$theme] = [];
-            foreach ($emoticons as $emoticon) {
-                self::$emoticontexts[$lang][$theme][] = $emoticon->text;
-                self::$emoticonimgs[$lang][$theme][] = $OUTPUT->render($manager->prepare_renderable_emoticon($emoticon));
+            $texts = [];
+            $images = [];
+            foreach ($manager->get_emoticons() as $emoticon) {
+                $texts[] = $emoticon->text;
+                $images[] = $OUTPUT->render($manager->prepare_renderable_emoticon($emoticon));
             }
-            unset($emoticons);
+            $cache->set($key, [$texts, $images]);
+        } else {
+            [$texts, $images] = $replacements;
         }
 
-        if (empty(self::$emoticontexts[$lang][$theme])) { // No emoticons defined, nothing to process here.
+        if (!$texts) {
             return $text;
         }
 
@@ -131,7 +120,7 @@ class text_filter extends \core_filters\text_filter {
             ) {
                 // This is the meat of the code - this is run every time.
                 // This code only runs for fragments that are not ignored (including the tags themselves).
-                $fragment = str_replace(self::$emoticontexts[$lang][$theme], self::$emoticonimgs[$lang][$theme], $fragment);
+                $fragment = str_replace($texts, $images, $fragment);
             }
             $resulthtml .= $fragment;
         }
