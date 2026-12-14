@@ -90,6 +90,7 @@ final class search_shared_banks_test extends \advanced_testcase {
 
         $this->setUser($teacher);
         $result = search_shared_banks::execute($quizcontext->id);
+        usort($result['sharedbanks'], static fn (array $a, array $b): int => $a['value'] <=> $b['value']);
 
         $this->assertEquals(
             [
@@ -133,6 +134,7 @@ final class search_shared_banks_test extends \advanced_testcase {
 
         $this->setUser($teacher);
         $result = search_shared_banks::execute($quizcontext->id, 'Test');
+        usort($result['sharedbanks'], static fn (array $a, array $b): int => $a['value'] <=> $b['value']);
 
         $this->assertEquals(
             [
