@@ -171,6 +171,7 @@ class get_users_in_report extends external_api {
     public static function execute_returns(): external_single_structure {
         $userfieldsapi = \core_user\fields::for_identity(static::$context)->with_userpic();
         $extrasearchfields = $userfieldsapi->get_required_fields([\core_user\fields::PURPOSE_IDENTITY]);
+        $additionalfields = [];
         foreach ($extrasearchfields as $field) {
             $additionalfields[$field] = new external_value(PARAM_RAW, '');
         }
