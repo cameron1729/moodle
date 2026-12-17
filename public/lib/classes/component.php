@@ -595,9 +595,9 @@ class component {
 
         self::init();
         self::$phpunitcachebaseline = self::get_phpunit_resettable_caches();
-        if ((!defined('PHPUNIT_ISOLATED_TEST') || !PHPUNIT_ISOLATED_TEST) && ($path = self::phpunit_bootstrap_cache_path())) {
+        if ((!defined('PHPUNIT_ISOLATED_TEST') || !PHPUNIT_ISOLATED_TEST) && ($path = self::get_phpunit_bootstrap_cache_path())) {
             $cache = [
-                'context' => self::phpunit_bootstrap_cache_context(),
+                'context' => self::get_phpunit_bootstrap_cache_context(),
                 'version' => self::fetch_core_version(),
                 'properties' => self::$phpunitcachebaseline,
             ];
@@ -625,7 +625,7 @@ class component {
             return false;
         }
 
-        $path = self::phpunit_bootstrap_cache_path();
+        $path = self::get_phpunit_bootstrap_cache_path();
 
         if ($path === null || !is_readable($path)) {
             return false;
@@ -637,7 +637,7 @@ class component {
             return false;
         }
 
-        if ($cache['context'] !== self::phpunit_bootstrap_cache_context() || $cache['version'] !== self::fetch_core_version()) {
+        if ($cache['context'] !== self::get_phpunit_bootstrap_cache_context() || $cache['version'] !== self::fetch_core_version()) {
             return false;
         }
 
@@ -672,7 +672,7 @@ class component {
      *
      * @return array
      */
-    private static function phpunit_bootstrap_cache_context(): array {
+    private static function get_phpunit_bootstrap_cache_context(): array {
         global $CFG;
         return [$CFG->dirroot, $CFG->admin, $CFG->themedir ?? null];
     }
@@ -682,7 +682,7 @@ class component {
      *
      * @return string|null The path, or null if cache sharing is unavailable.
      */
-    private static function phpunit_bootstrap_cache_path(): ?string {
+    private static function get_phpunit_bootstrap_cache_path(): ?string {
         global $CFG;
 
         $isphpunit = defined('PHPUNIT_TEST') && PHPUNIT_TEST;
