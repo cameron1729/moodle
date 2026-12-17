@@ -50,7 +50,7 @@ final class manager implements
     private static $instance = null;
 
     /** @var ?string Path to the hook cache file for this PHPUnit run. */
-    private static ?string $phpunitbootstrapcache = null;
+    private static ?string $phpunitbootstrapcachepath = null;
 
     /** @var array list of callback definitions for each hook class. */
     private $allcallbacks = [];
@@ -91,11 +91,11 @@ final class manager implements
      *
      * @param string|null $path Path to the cache file, or null to stop using it.
      */
-    public static function phpunit_set_bootstrap_cache(?string $path): void {
+    public static function phpunit_set_bootstrap_cache_path(?string $path): void {
         if (!PHPUNIT_TEST) {
             throw new \coding_exception('Bootstrap cache is only available to PHPUnit.');
         }
-        self::$phpunitbootstrapcache = $path;
+        self::$phpunitbootstrapcachepath = $path;
     }
 
     /**
@@ -686,8 +686,8 @@ final class manager implements
      */
     protected function get_local_cache_path(): string {
         global $CFG;
-        if (PHPUNIT_TEST && self::$phpunitbootstrapcache !== null) {
-            return self::$phpunitbootstrapcache;
+        if (PHPUNIT_TEST && self::$phpunitbootstrapcachepath !== null) {
+            return self::$phpunitbootstrapcachepath;
         }
         return $CFG->localcachedir . '/hookcallbacks.php';
     }
@@ -699,8 +699,8 @@ final class manager implements
      */
     protected function get_shared_cache_path(): string {
         global $CFG;
-        if (PHPUNIT_TEST && self::$phpunitbootstrapcache !== null) {
-            return self::$phpunitbootstrapcache;
+        if (PHPUNIT_TEST && self::$phpunitbootstrapcachepath !== null) {
+            return self::$phpunitbootstrapcachepath;
         }
         return $CFG->cachedir . '/hookcallbacks.php';
     }
@@ -713,7 +713,7 @@ final class manager implements
      * @return bool
      */
     protected function should_cache(): bool {
-        if (PHPUNIT_TEST && self::$phpunitbootstrapcache === null) {
+        if (PHPUNIT_TEST && self::$phpunitbootstrapcachepath === null) {
             return false;
         }
 

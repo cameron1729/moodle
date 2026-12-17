@@ -280,7 +280,7 @@ if (!PHPUNIT_UTIL) {
             return;
         }
 
-        \core\hook\manager::phpunit_set_bootstrap_cache($path);
+        \core\hook\manager::phpunit_set_bootstrap_cache_path($path);
 
         if (!PHPUNIT_ISOLATED_TEST) {
             $previous = getenv('MOODLE_PHPUNIT_HOOK_RUN');
@@ -323,7 +323,7 @@ if (PHPUNIT_UTIL) {
 // using a fresh cache each run so PHPUnit picks up edits to the hook definitions.
 // Note: We cannot use DI at this point in the bootstrap either.
 \core\hook\manager::get_instance();
-\core\hook\manager::phpunit_set_bootstrap_cache(null);
+\core\hook\manager::phpunit_set_bootstrap_cache_path(null);
 
 // Is database and dataroot ready for testing?
 [$errorcode, $message] = \core\test\phpunit\phpunit_util::testing_ready_problem();
