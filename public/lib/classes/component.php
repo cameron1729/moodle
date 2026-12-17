@@ -1702,11 +1702,14 @@ $cache = ' . var_export($cache, true) . ';
         if (isset($component) || !empty($namespace)) {
             // If a component parameter value is set we only want to look in that component.
             // Otherwise we want to check all components.
-            $candidates = self::$classmap;
             if (isset($component)) {
-                $candidates = self::get_classmap_for_namespace_root(self::normalize_componentname($component));
+                $component = self::normalize_componentname($component);
+                $candidates = self::get_classmap_for_namespace_root($component);
+            } else {
+                $component = '\w+';
+                $candidates = self::$classmap;
             }
-            $component = (isset($component)) ? self::normalize_componentname($component) : '\w+';
+
             if ($namespace) {
                 // We will add them later.
                 $namespace = trim($namespace, '\\');
