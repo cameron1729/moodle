@@ -116,7 +116,7 @@ class core_string_manager_standard implements core_string_manager {
     private static function get_phpunit_english_strings(string $path, bool $disablecache): array|false {
         global $CFG;
 
-        if (!PHPUNIT_TEST || $disablecache || !str_starts_with($path, $CFG->dirroot . '/')
+        if ($disablecache || !str_starts_with($path, $CFG->dirroot . '/')
                 || !core_component::phpunit_has_initial_sources()) {
             return false;
         }
@@ -209,7 +209,9 @@ class core_string_manager_standard implements core_string_manager {
             if (!file_exists("$CFG->dirroot/lang/en/$file.php")) {
                 return array();
             }
-            $cachedenglish = self::get_phpunit_english_strings("$CFG->dirroot/lang/en/$file.php", $disablecache);
+            $cachedenglish = PHPUNIT_TEST
+                ? self::get_phpunit_english_strings("$CFG->dirroot/lang/en/$file.php", $disablecache)
+                : false;
             if ($cachedenglish !== false) {
                 $string = $cachedenglish;
             } else {
@@ -249,7 +251,9 @@ class core_string_manager_standard implements core_string_manager {
                 // English pack does not exist, so do not try to load anything else.
                 return array();
             }
-            $cachedenglish = self::get_phpunit_english_strings("$location/lang/en/$file.php", $disablecache);
+            $cachedenglish = PHPUNIT_TEST
+                ? self::get_phpunit_english_strings("$location/lang/en/$file.php", $disablecache)
+                : false;
             if ($cachedenglish !== false) {
                 $string = $cachedenglish;
             } else {
