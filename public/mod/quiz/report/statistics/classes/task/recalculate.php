@@ -102,7 +102,7 @@ class recalculate extends \core\task\adhoc_task {
 
         $report = new quiz_statistics_report();
         $report->clear_cached_data($qubaids);
-        $report->calculate_questions_stats_for_question_bank($quiz->id);
+        $report->calculate_questions_stats_for_question_bank($quiz->id, performanalysis: false);
         mtrace('    Calculations completed at ' . userdate(time(), $dateformat) . '.');
     }
 

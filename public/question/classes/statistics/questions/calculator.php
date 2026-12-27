@@ -90,10 +90,13 @@ class calculator {
      * @return all_calculated_for_qubaid_condition The calculated stats.
      */
     public function calculate($qubaids) {
+        return $this->calculate_stats($qubaids, $qubaids);
+    }
 
+    public function calculate_stats($markusages, $cacheusages): all_calculated_for_qubaid_condition {
         $this->progress->start_progress('', 6);
 
-        list($lateststeps, $summarks) = $this->get_latest_steps($qubaids);
+        list($lateststeps, $summarks) = $this->get_latest_steps($markusages);
 
         if ($lateststeps) {
             $this->progress->start_progress('', count($lateststeps), 1);
@@ -255,7 +258,7 @@ class calculator {
                     $this->stats->for_slot($slot)->effectiveweight = null;
                 }
             }
-            $this->stats->cache($qubaids);
+            $this->stats->cache($cacheusages);
         }
         // All finished.
         $this->progress->end_progress();
@@ -361,8 +364,8 @@ class calculator {
             $stats->facility = null;
         }
 
-        sort($stats->markarray, SORT_NUMERIC);
-        sort($stats->othermarksarray, SORT_NUMERIC);
+        rsort($stats->markarray, SORT_NUMERIC);
+        rsort($stats->othermarksarray, SORT_NUMERIC);
 
         // Here we have collected enough data to make the decision about which questions have variants whose stats we also want to
         // calculate. We delete the initialised structures where they are not needed.
@@ -394,8 +397,8 @@ class calculator {
         }
         $overallmarkdifference = $summarks[$step->questionusageid] - $stats->summarksaverage;
 
-        $sortedmarkdifference = array_shift($stats->markarray) - $stats->markaverage;
-        $sortedothermarkdifference = array_shift($stats->othermarksarray) - $stats->othermarkaverage;
+        $sortedmarkdifference = array_pop($stats->markarray) - $stats->markaverage;
+        $sortedothermarkdifference = array_pop($stats->othermarksarray) - $stats->othermarkaverage;
 
         $stats->markvariancesum += pow($markdifference, 2);
         $stats->othermarkvariancesum += pow($othermarkdifference, 2);

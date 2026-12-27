@@ -158,7 +158,15 @@ class quiz_statistics_report extends report_base {
             // Get the data to be displayed.
             $progress = $this->get_progress_trace_instance();
             list($quizstats, $questionstats) =
-                $this->get_all_stats_and_analysis($quiz, $whichattempts, $whichtries, $groupstudentsjoins, $questions, $progress);
+                $this->get_all_stats_and_analysis(
+                    $quiz,
+                    $whichattempts,
+                    $whichtries,
+                    $groupstudentsjoins,
+                    $questions,
+                    $progress,
+                    performanalysis: $everything || $qid || $slot,
+                );
             if (is_null($quizstats)) {
                 echo $OUTPUT->notification(get_string('nostats', 'quiz_statistics'), 'error');
                 return true;
@@ -691,8 +699,20 @@ class quiz_statistics_report extends report_base {
                     return [null, null];
                 }
 
-                // Recalculate now.
-                $questionstats = $qcalc->calculate($qubaids);
+                if ($whichattempts == QUIZ_GRADEAVERAGE) {
+                    $questionstats = $qcalc->calculate($qubaids);
+                } else {
+                    // Select one attempt per student before loading marks for every question.
+                    // DISTINCT stops PostgreSQL and MySQL merging the subquery into the outer query,
+                    // which can otherwise lead to fetching marks for attempts we discard.
+                    $markusages = new qubaid_join("(
+                            SELECT DISTINCT {$qubaids->usageidcolumn} AS usageid
+                              FROM {$qubaids->from}
+                             WHERE {$qubaids->where()}
+                        ) selectedusages", 'selectedusages.usageid', params: $qubaids->from_where_params());
+
+                    $questionstats = $qcalc->calculate_stats($markusages, $qubaids);
+                }
                 $progress->progress(2);
 
                 $quizstats = $quizcalc->calculate(
