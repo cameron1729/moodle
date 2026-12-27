@@ -90,10 +90,23 @@ class calculator {
      * @return all_calculated_for_qubaid_condition The calculated stats.
      */
     public function calculate($qubaids) {
+        return $this->calculate_stats($qubaids, $qubaids);
+    }
 
+    /**
+     * Calculate the stats and cache them under the original condition.
+     *
+     * Both conditions must select the same question usages. This allows callers to optimise
+     * the query that loads the marks without changing the cache key.
+     *
+     * @param \qubaid_condition $markusages The condition used to load the marks.
+     * @param \qubaid_condition $cacheusages The original condition used for cache lookups.
+     * @return all_calculated_for_qubaid_condition The calculated stats.
+     */
+    public function calculate_stats($markusages, $cacheusages): all_calculated_for_qubaid_condition {
         $this->progress->start_progress('', 6);
 
-        list($lateststeps, $summarks) = $this->get_latest_steps($qubaids);
+        list($lateststeps, $summarks) = $this->get_latest_steps($markusages);
 
         if ($lateststeps) {
             $this->progress->start_progress('', count($lateststeps), 1);
@@ -255,7 +268,7 @@ class calculator {
                     $this->stats->for_slot($slot)->effectiveweight = null;
                 }
             }
-            $this->stats->cache($qubaids);
+            $this->stats->cache($cacheusages);
         }
         // All finished.
         $this->progress->end_progress();

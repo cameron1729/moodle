@@ -691,8 +691,20 @@ class quiz_statistics_report extends report_base {
                     return [null, null];
                 }
 
-                // Recalculate now.
-                $questionstats = $qcalc->calculate($qubaids);
+                if ($whichattempts == QUIZ_GRADEAVERAGE) {
+                    $questionstats = $qcalc->calculate($qubaids);
+                } else {
+                    // Select one attempt per student before loading marks for every question.
+                    // DISTINCT stops PostgreSQL and MySQL merging the subquery into the outer query,
+                    // which can otherwise lead to fetching marks for attempts we discard.
+                    $markusages = new qubaid_join("(
+                            SELECT DISTINCT {$qubaids->usageidcolumn} AS usageid
+                              FROM {$qubaids->from}
+                             WHERE {$qubaids->where()}
+                        ) selectedusages", 'selectedusages.usageid', '1 = 1', $qubaids->from_where_params());
+
+                    $questionstats = $qcalc->calculate_stats($markusages, $qubaids);
+                }
                 $progress->progress(2);
 
                 $quizstats = $quizcalc->calculate(
