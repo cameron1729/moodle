@@ -1524,6 +1524,10 @@ class question_attempt {
      */
     public function manual_grade($comment, $mark, $commentformat = null, $timestamp = null, $userid = null) {
         $this->ensure_question_initialised();
+        if (is_null($comment)) {
+            debugging('Pass an empty string instead of null for $comment in manual_grade().', DEBUG_DEVELOPER);
+            $comment = '';
+        }
         $submitteddata = array('-comment' => $comment);
         if (is_null($commentformat)) {
             debugging('You should pass $commentformat to manual_grade.', DEBUG_DEVELOPER);
