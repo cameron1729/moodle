@@ -921,8 +921,8 @@ class manager {
          * The + 1 is needed to prevent the queue from becoming full of only one type of class.
          * i.e., if it wasn't there and there were 20 tasks of the same type in the queue, every
          * runner would become consumed with the same (potentially long-running task) and no more
-         * tasks can run. This way, some resources are always available if some new types
-         * of tasks enter the queue.
+         * tasks can run. This limit only applies in distributing mode. In filling mode,
+         * a single task class can still use all runners.
          *
          * We use the short-ternary to force the value to 1 in the case when the number of tasks
          * exceeds the runners (e.g., there are 8 tasks and 4 runners, ⌊4/(8+1)⌋ = 0).
