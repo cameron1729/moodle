@@ -706,16 +706,27 @@ final class walkthrough_test extends \qbehaviour_walkthrough_test_base {
         // Process a second grade and comment.
         $this->manual_grade('Second comment', '7.0', FORMAT_HTML);
 
-        // Process a third grade with a null comment.
+        // A null comment passed to the grading API should be stored as an empty string.
         $this->manual_grade(null, '8.0', FORMAT_HTML);
+        $this->assertSame('', $this->get_question_attempt()->get_last_step()->get_behaviour_var('comment'));
+        $this->assertDebuggingCalled(null, DEBUG_DEVELOPER);
+
+        // Simulate an existing grade with a null comment.
+        $this->quba->process_action($this->slot, [
+            '-comment' => null,
+            '-commentformat' => FORMAT_HTML,
+            '-mark' => '9.0',
+            '-maxmark' => '10.0',
+        ]);
 
         // Verify.
         $this->check_current_state(question_state::$mangrpartial);
-        $this->check_current_mark(8);
+        $this->check_current_mark(9);
         $this->displayoptions->history = question_display_options::VISIBLE;
         $this->render();
         $this->check_output_contains('Manually graded 5 with comment: First comment');
         $this->check_output_contains('Manually graded 7 with comment: Second comment');
         $this->check_output_contains('Manually graded 8 with comment: ');
+        $this->check_output_contains('Manually graded 9 with comment: ');
     }
 }
